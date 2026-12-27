@@ -647,7 +647,7 @@
             }
 
             // ---- run page ----
-            var running = false, offline = false, offset = 0, asking = false, run = 0, partial = '', tally, events, activity;
+            var running = false, outreach = false, offline = false, offset = 0, asking = false, run = 0, partial = '', tally, events, activity;
             function resetLog() { run++; offset = 0; partial = ''; tally = { applied: 0, failed: 0, contacted: 0 }; events = []; activity = ''; $('log').textContent = ''; drawFeed(); }
 
             // Turns the lines runAiBot.py prints into something readable.
@@ -678,9 +678,9 @@
             function drawStatus(message) {
                 var state = offline ? 'offline' : running ? 'running' : 'idle', had = events.length > 0;
                 $('status').dataset.state = state;
-                $('statusTitle').textContent = { offline: 'Not connected', running: 'Applying now', idle: 'Ready to start' }[state];
+                $('statusTitle').textContent = { offline: 'Not connected', running: outreach ? 'Contacting people' : 'Applying now', idle: 'Ready to start' }[state];
                 $('statusText').textContent = message || { offline: 'The start window is closed. Open start.bat again to continue.',
-                    running: activity || 'Opening the browser. Leave its window open while the bot works.',
+                    running: outreach ? 'Started from the Applied jobs page, where you can follow it.' : activity || 'Opening the browser. Leave its window open while the bot works.',
                     idle: had ? 'Last run: ' + counts() + '.' : 'Press start and the bot applies with your saved settings.' }[state];
                 $('feedTitle').textContent = running || !had ? 'Activity' : 'Last run';
                 $('tally').textContent = had ? counts() : '';
@@ -705,7 +705,7 @@
             }
             function poll() {
                 return getJson('/api/status').then(function (r) {
-                    var was = running; running = r.body.running; offline = false; drawStatus();
+                    var was = running; running = r.body.running; outreach = r.body.kind === 'outreach'; offline = false; drawStatus();
                     if (was && !running) loadTotals();
                     if (page === 'run') readLog();
                 }).catch(function () { offline = true; drawStatus(); });
@@ -754,7 +754,10 @@
             }
             function stop() {
                 $('go').disabled = true; $('statusText').textContent = 'Stopping…';
-                getJson('/api/stop', { method: 'POST' }).then(function () { running = false; drawStatus(); loadTotals(); })
+                getJson('/api/stop', { method: 'POST' }).then(function (r) {
+                    if (r.body.stopping) { toast('Stopping after the current person.'); return; }
+                    running = false; drawStatus(); loadTotals();
+                })
                     .catch(function () { drawStatus(); toast('Could not stop the bot. Close the start window to end it.', true); });
             }
 

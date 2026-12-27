@@ -16,7 +16,7 @@ import csv
 import os
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote, unquote, urlsplit
 
 from selenium.common.exceptions import TimeoutException, WebDriverException
@@ -26,19 +26,12 @@ from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support.ui import WebDriverWait
 
 from modules.clickers_and_finders import wait_for_displayed
+from modules.contacts import (ALREADY_CONTACTED, FAILED, INVITED, INVITED_WITH_NOTE, MESSAGED, NOT_CONTACTED, UNCONFIRMED,
+                              invites_sent_on, profile_key)
 from modules.helpers import buffer, human_type, logger, truncate_for_csv
 
 
 OUTREACH_FIELDS = ['Job ID', 'Name', 'Link', 'Degree', 'Headline', 'Role', 'Status', 'Message', 'Date']
-
-# Values of the Status column. The history page filters on these exact strings.
-INVITED_WITH_NOTE = "Invited with note"
-INVITED = "Invited without note"
-MESSAGED = "Messaged"
-ALREADY_CONTACTED = "Already contacted"
-NOT_CONTACTED = "Not contacted"
-FAILED = "Failed"
-UNCONFIRMED = "Unconfirmed"         # Send was clicked, but LinkedIn never showed the result
 
 # A person with one of these must never be contacted again. UNCONFIRMED is included on
 # purpose: a missed contact is better than sending someone the same thing twice.
@@ -245,6 +238,141 @@ def send_message(driver: WebDriver, contact: dict, text: str) -> str:
 #>
 
 
+#< Reading and withdrawing what LinkedIn already has
+# Both pages were captured from linkedin.com on 2026-12-28. They load ten people at a time.
+SENT_PAGE = "https://www.linkedin.com/mynetwork/invitation-manager/sent/"
+CONNECTIONS_PAGE = "https://www.linkedin.com/mynetwork/invite-connect/connections/"
+_withdraw_css = "[aria-label^='Withdraw invitation sent to']"
+_confirm_withdraw_css = "dialog[open] [data-testid='dialog-content'] button[aria-label^='Withdraw invitation']"
+
+_READ_SENT_JS = r"""
+    const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+    // One entry per button, in order. An invitation to an email address has no profile: its link
+    // stays "", because looking further up would find the next person's profile instead.
+    const alone = e => e.querySelectorAll(arguments[0]).length <= 1;
+    return [...document.querySelectorAll("main " + arguments[0])].map(button => {
+        let box = button;
+        while (!box.querySelector("a[href*='/in/']") && box.parentElement && alone(box.parentElement)) box = box.parentElement;
+        const link = box.querySelector("a[href*='/in/']"), lines = [...box.querySelectorAll('p')].map(p => clean(p.textContent));
+        return {
+            link: link ? link.href.split(/[?#]/)[0] : '', name: button.getAttribute('aria-label').replace('Withdraw invitation sent to ', ''),
+            headline: lines.slice(1).find(s => s && !/^Sent /.test(s)) || '', sent: lines.find(s => /^Sent /.test(s)) || '',
+        };
+    });"""
+
+_READ_CONNECTIONS_JS = r"""
+    const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+    return [...document.querySelectorAll("[componentkey^='ConnectionCard_']")].map(card => {
+        const link = card.querySelector("a[href*='/in/']"), message = card.querySelector("a[href*='/messaging/compose']");
+        const lines = [...card.querySelectorAll('p')].map(p => clean(p.textContent));
+        return link && {
+            link: link.href.split(/[?#]/)[0], name: lines[0] || '', message_url: message ? message.href : '',
+            connected: (lines.find(s => /^Connected on /.test(s)) || '').replace('Connected on ', ''),
+        };
+    }).filter(Boolean);"""
+
+_SCROLL_JS = """
+    const box = document.querySelector('main#workspace') || document.scrollingElement;
+    box.scrollTop = box.scrollHeight;"""
+
+
+def _read_all(driver: WebDriver, url: str, script: str, *args, most: int = 1000) -> list[dict]:
+    '''Open `url` and scroll until no more people load (or `most` are there).'''
+    driver.get(url)
+    try:
+        people = WebDriverWait(driver, 20).until(lambda d: d.execute_script(script, *args))
+    except TimeoutException:
+        return []
+    while len(people) < most:
+        driver.execute_script(_SCROLL_JS)
+        try:
+            people = WebDriverWait(driver, 6).until(
+                lambda d: (lambda now: now if len(now) > len(people) else None)(d.execute_script(script, *args)))
+        except TimeoutException:
+            break
+    return people
+
+
+def _sent_on(text: str, today: datetime) -> str:
+    '''"Sent 2 weeks ago" -> the approximate date, "" when it says something unexpected.'''
+    if re.search(r"today|just now|second|minute|hour", text, re.I): return today.strftime("%Y-%m-%d")
+    if re.search(r"yesterday", text, re.I): return (today - timedelta(days=1)).strftime("%Y-%m-%d")
+    match = re.search(r"(\d+) (day|week|month|year)", text)
+    if not match: return ""
+    days = int(match[1]) * {"day": 1, "week": 7, "month": 30, "year": 365}[match[2]]
+    return (today - timedelta(days=days)).strftime("%Y-%m-%d")
+
+
+def read_pending_invites(driver: WebDriver) -> list[dict]:
+    '''Every connection request to a LinkedIn member that is still waiting for an answer.'''
+    today = datetime.now()
+    return [{"name": p["name"], "link": p["link"], "headline": p["headline"], "sent_on": _sent_on(p["sent"], today)}
+            for p in _read_all(driver, SENT_PAGE, _READ_SENT_JS, _withdraw_css) if p["link"]]
+
+
+def read_connections(driver: WebDriver, wanted: set[str], most: int = 400) -> list[dict]:
+    '''Those of the `most` newest connections whose `profile_key` is in `wanted`. Nobody else is kept.'''
+    found = []
+    for p in _read_all(driver, CONNECTIONS_PAGE, _READ_CONNECTIONS_JS, most=most):
+        if profile_key(p["link"]) not in wanted: continue
+        try: day = datetime.strptime(p["connected"], "%B %d, %Y").strftime("%Y-%m-%d")
+        except ValueError: day = ""
+        found.append({"link": p["link"], "connected_on": day, "message_url": p["message_url"]})
+    return found
+
+
+def withdraw_invite(driver: WebDriver, link: str) -> bool | None:
+    '''
+    Withdraw the pending request to exactly this person. True = withdrawn, None = there is no
+    pending request to them (accepted, or withdrawn elsewhere), False = LinkedIn did not do it.
+    '''
+    def position(people: list[dict]) -> int | None:
+        return next((i for i, p in enumerate(people) if profile_key(p["link"]) == profile_key(link)), None)
+
+    # Usually already on the page from the previous person; otherwise load all of it.
+    on_page = driver.current_url.startswith(SENT_PAGE)
+    index = position(driver.execute_script(_READ_SENT_JS, _withdraw_css)) if on_page else None
+    if index is None:
+        people = _read_all(driver, SENT_PAGE, _READ_SENT_JS, _withdraw_css)
+        # An empty page is a page that did not load, unless LinkedIn says so. Don't call that "not pending".
+        if not people and not re.search(r"no sent invitations", _visible_text(driver, "main"), re.I): return False
+        index = position(people)
+    if index is None: return None
+    button = driver.find_elements(By.CSS_SELECTOR, "main " + _withdraw_css)[index]
+    label = button.get_attribute("aria-label")
+    driver.execute_script("arguments[0].scrollIntoView({block: 'center'})", button)
+    buffer(1)
+    button.click()
+    confirm = WebDriverWait(driver, 10).until(lambda d: d.find_elements(By.CSS_SELECTOR, _confirm_withdraw_css))[0]
+    if confirm.get_attribute("aria-label") != label:    # the box is about someone else: leave it alone
+        driver.get(SENT_PAGE)
+        return False
+    buffer(1)
+    confirm.click()
+    try:
+        WebDriverWait(driver, 10).until(lambda d: not d.find_elements(By.CSS_SELECTOR, "dialog[open] [data-testid='dialog-content']")
+                                        and position(d.execute_script(_READ_SENT_JS, _withdraw_css)) is None)
+        return True
+    except TimeoutException:
+        # The list may simply not have been redrawn. Look again on a fresh page.
+        people = _read_all(driver, SENT_PAGE, _READ_SENT_JS, _withdraw_css)
+        return bool(people) and position(people) is None
+
+
+def find_message_url(driver: WebDriver, link: str) -> str:
+    '''The compose link on someone's profile, "" unless they are a 1st-degree connection.'''
+    driver.get(link)
+    try:
+        return WebDriverWait(driver, 12).until(lambda d: d.execute_script(r"""
+            const main = document.querySelector('main');
+            if (!main || !/·\s*1st\b/.test(main.innerText.slice(0, 400))) return '';
+            const a = [...main.querySelectorAll("a[href*='/messaging/compose']")].find(a => a.textContent.trim() === 'Message' && !a.getAttribute('aria-label'));
+            return a ? a.href : '';"""))
+    except TimeoutException:
+        return ""
+#>
+
+
 #< The outreach history file
 def load_outreach(path: str) -> list[dict]:
     '''All recorded contacts, `[]` when there are none yet.'''
@@ -256,12 +384,6 @@ def load_outreach(path: str) -> list[dict]:
 def contacted_links(rows: list[dict]) -> set[str]:
     '''Profile links that must not be contacted again.'''
     return {row['Link'] for row in rows if row.get('Status') in _CONTACTED}
-
-
-def invites_sent_on(rows: list[dict], day: str) -> int:
-    '''How many connection requests were sent on `day` (YYYY-MM-DD).'''
-    return sum(1 for row in rows if row.get('Status') in (INVITED, INVITED_WITH_NOTE, UNCONFIRMED)
-               and str(row.get('Date', '')).startswith(day))
 
 
 def record_outreach(path: str, job_id: str, contact: dict, status: str, message: str = "") -> dict:

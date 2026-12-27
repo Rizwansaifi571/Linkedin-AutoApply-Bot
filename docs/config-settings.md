@@ -24,6 +24,21 @@ contacts the people under "Meet the hiring team" of that job. Everyone found is 
 | `hr_direct_message` | a short message | Sent to existing connections. Same placeholders. Empty = never message |
 | `max_connect_requests_per_day` | `10` | Daily cap. LinkedIn restricts accounts that send too many invitations |
 
+### Contacting people from the applied jobs page
+
+The **People** tab of the applied jobs page lists every hiring contact, plus the connection
+requests that are pending on LinkedIn. Pick one person or several to connect, message or
+withdraw a request. You always see and confirm the text first, also when `connect_hr` is off.
+
+- **Refresh from LinkedIn** reads your pending requests and your 400 newest connections, and
+  sends nothing. It keeps only connections who are hiring contacts, in
+  `all excels/linkedin_network.json`.
+- `max_connect_requests_per_day` counts requests from here and from the bot together. One run
+  sends at most 25 messages or withdraws at most 50 requests.
+- Only people who accepted can be messaged. After a withdrawal LinkedIn blocks a new request to
+  that person for up to 3 weeks.
+- It uses the bot's browser, so it can't run while the bot is applying.
+
 ## Continuous running (beta)
 
 | Setting | Default | What it does |

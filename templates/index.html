@@ -52,7 +52,7 @@
         /* ---- toolbar ---- */
         .tools { position: sticky; top: 0; z-index: 5; background: var(--ground); margin: 0 -24px; padding: 16px 24px 12px; }
         .views { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px -3px 9px; }
-        .views button { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border: 0; border-radius: 13px; background: var(--surface); font-weight: 650; white-space: nowrap; transition: background .18s, color .18s; }
+        .views button { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--surface); font-weight: 650; white-space: nowrap; transition: background .18s, color .18s; }
         .views button:hover { background: var(--raised); }
         .views button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
         .views span { font-weight: 500; opacity: .78; font-variant-numeric: tabular-nums; }
@@ -115,7 +115,7 @@
 
         /* ---- side ---- */
         aside { display: grid; gap: 20px; padding-top: 10px; align-self: stretch; align-content: start; }
-        aside .side:last-child { position: sticky; top: 146px; }
+        aside .side:last-child { position: sticky; top: 206px; }
         .side { background: var(--surface); border-radius: 20px; padding: 20px; box-shadow: var(--lift); }
         .side h2 { font-size: 19px; font-weight: 750; }
         .side > p { margin: 3px 0 14px; color: var(--soft); font-size: 14px; }
@@ -128,6 +128,84 @@
         .firm span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .firm em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--soft); }
         .firm i { grid-column: 1 / -1; height: 9px; border-radius: 5px; }
+
+        /* ---- people, bulk actions ---- */
+        .tabrow { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+        .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--line); }
+        .tabs button { height: 44px; padding: 0 22px; border: 0; border-radius: 12px; background: none; font: 750 17px/1 Bricolage, sans-serif; transition: background .18s; }
+        .tabs button[aria-pressed=true] { background: var(--surface); box-shadow: 0 1px 4px rgba(20, 22, 58, .16); }
+        .sync { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 14px; }
+        .act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px; border: 0; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; white-space: nowrap; transition: filter .18s; }
+        .act:hover { filter: brightness(1.12); }
+        .act:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+        .act svg { width: 15px; height: 15px; stroke-width: 2.5; }
+        .act.message { background: var(--mint-bg); color: var(--mint); } .act.withdraw { background: var(--red-bg); color: var(--red); }
+        .act.quiet { background: var(--line); color: var(--ink); }
+        .does { display: flex; gap: 8px; }
+        .does .open { width: 38px; padding: 0; } .does .open span { display: none; }
+        .pickall { display: flex; align-items: center; gap: 14px; margin: 14px 0 10px; padding: 0 20px; min-height: 30px; font-weight: 650; }
+        .pickall label { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+        .pick { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid var(--field); border-radius: 8px; background: var(--surface) center / 16px no-repeat; cursor: pointer; }
+        .pick:hover { border-color: var(--accent); }
+        .pick:checked { border-color: #2323c9; background-color: #2323c9; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 13 4.5 4.5L19 7'/%3E%3C/svg%3E"); }
+        .pick:disabled { opacity: .3; cursor: not-allowed; }
+        .human { display: grid; grid-template-columns: 24px 46px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 14px 20px; transition: background .18s; }
+        .human + .human { border-top: 1px solid var(--line); }
+        .human:hover { background: var(--raised); }
+        .human.picked { background: var(--raised); box-shadow: inset 4px 0 0 var(--accent); }
+        .human .face { width: 46px; height: 46px; font-size: 16px; }
+        .human .who { font-size: 16px; }
+        .human .for { font-size: 14px; margin-top: 1px; overflow-wrap: anywhere; }
+        .human .for a { color: var(--ink); font-weight: 600; }
+        .human details { grid-column: 3 / -1; }
+        #bulk { position: sticky; bottom: 16px; z-index: 6; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding: 12px 12px 12px 20px; border-radius: 20px; background: #14163a; color: #fff; box-shadow: 0 16px 40px -12px rgba(10, 10, 50, .55); animation: rise .3s cubic-bezier(.16, 1, .3, 1); }
+        #bulk b { margin-right: auto; font-weight: 650; }
+        #bulk .act { height: 44px; background: #ffb938; color: #2b1c00; }
+        #bulk .act.message { background: #2fd3a1; color: #00291f; } #bulk .act.withdraw { background: #ff9c9f; color: #3d0008; } #bulk .act.quiet { background: #34376b; color: #fff; }
+        [data-theme=dark] #bulk { background: #2f3478; } [data-theme=dark] #bulk .act.quiet { background: #474d9c; }
+        @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+
+        #progress { margin: 10px 0 6px; padding: 20px 22px; border-radius: 20px; background: #2fd3a1; color: #00291f; }
+        #progress.over { background: var(--surface); color: var(--ink); box-shadow: var(--lift); }
+        #progress h2 { font-size: 22px; font-weight: 800; }
+        #progress .line { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        #progress p { margin: 3px 0 0; font-weight: 600; }
+        #progress .act { background: #00291f; color: #fff; }
+        #progress.over .act { background: var(--line); color: var(--ink); }
+        #progress .track { height: 10px; margin-top: 14px; border-radius: 5px; background: rgba(0, 41, 31, .22); overflow: hidden; }
+        #progress .track i { display: block; height: 100%; border-radius: 5px; background: #00291f; transition: width .5s cubic-bezier(.16, 1, .3, 1); }
+        #progress ul { list-style: none; margin: 14px 0 0; padding: 0; max-height: 210px; overflow: auto; display: grid; gap: 6px; }
+        #progress li { display: flex; align-items: center; gap: 8px; font-weight: 600; } #progress li span { font-weight: 500; }
+        #progress li svg { width: 16px; height: 16px; stroke-width: 3; }
+
+        .tallies { display: grid; margin: 14px 0 0; }
+        .tallies button { display: flex; justify-content: space-between; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line); background: none; font-weight: 600; text-align: left; }
+        .tallies button:hover { color: var(--link); } .tallies em { font: 750 17px/1.3 Bricolage, sans-serif; }
+        .meter { height: 12px; margin-top: 8px; border-radius: 6px; background: var(--line); overflow: hidden; }
+        .meter i { display: block; height: 100%; border-radius: 6px; background: #ffb938; }
+        .meterline { display: flex; justify-content: space-between; margin-top: 12px; font-weight: 600; }
+
+        dialog { width: min(580px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 26px; padding: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(10, 10, 50, .6); }
+        dialog::backdrop { background: rgba(15, 17, 54, .6); }
+        dialog h2 { font-size: 26px; font-weight: 800; }
+        dialog .names { margin: 6px 0 18px; color: var(--soft); }
+        dialog fieldset { border: 0; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        dialog legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+        dialog .option { position: relative; display: block; padding: 12px 14px; border: 2px solid var(--line); border-radius: 14px; font-weight: 700; cursor: pointer; }
+        dialog .option small { display: block; color: var(--soft); font-size: 13px; font-weight: 500; }
+        dialog .option input { position: absolute; opacity: 0; }
+        dialog .option:has(:checked) { border-color: var(--accent); background: var(--raised); }
+        dialog .option:has(:focus-visible) { outline: 3px solid var(--bar); outline-offset: 2px; }
+        dialog textarea { width: 100%; min-height: 108px; margin-top: 7px; padding: 11px 14px; border: 1.5px solid var(--field); border-radius: 13px; background: var(--raised); resize: vertical; }
+        dialog textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
+        dialog .insert { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+        dialog .insert button { height: 34px; padding: 0 11px; border: 0; border-radius: 9px; background: var(--violet-bg); color: var(--violet); font-weight: 650; font-size: 14px; }
+        dialog .bubble { margin: 0; padding: 11px 14px; border-radius: 4px 16px 16px 16px; background: var(--mint-bg); color: var(--mint); white-space: pre-line; overflow-wrap: anywhere; }
+        dialog .count { margin: 5px 0 14px; color: var(--soft); font-size: 13px; }
+        dialog .check { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; font-weight: 600; cursor: pointer; }
+        dialog .tip { margin: 0 0 20px; padding: 12px 15px; border-radius: 14px; background: var(--amber-bg); color: var(--amber); font-weight: 600; }
+        dialog .foot { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+        dialog .foot .act { height: 46px; padding: 0 20px; font-size: 15px; border-radius: 14px; }
 
         /* ---- states ---- */
         .empty { background: var(--surface); border-radius: 20px; padding: 64px 24px; text-align: center; margin-top: 10px; box-shadow: var(--lift); }
@@ -163,6 +241,16 @@
             .meta { grid-column: 2; flex-wrap: wrap; gap: 8px 12px; }
             .time { text-align: left; min-width: 0; }
             .people { grid-column: 1 / -1; }
+            .tabs { flex: 1 1 100%; } .tabs button { flex: 1; }
+            .sync { flex: 1; justify-content: space-between; }
+            .act, .person .act { height: 44px; }
+            .does .open { width: 44px; height: 44px; }
+            .job .person { grid-template-columns: 40px minmax(0, 1fr); } .job .person .does { grid-column: 2; margin-top: 8px; }
+            .human { grid-template-columns: 24px minmax(0, 1fr); padding: 14px; gap: 6px 12px; align-items: start; }
+            .human .face { display: none; } .human .does, .human details { grid-column: 2; }
+            .pickall { padding: 0 14px; }
+            #bulk { padding: 14px; bottom: 10px; } #bulk b { flex: 1 1 100%; } #bulk .act { flex: 1 1 auto; padding: 0 10px; }
+            dialog { padding: 20px; } dialog fieldset { grid-template-columns: 1fr; } dialog .foot .act { flex: 1; } dialog textarea { font-size: 16px; }
             .person .open { width: 44px; height: 44px; padding: 0; }
             .person .open span { display: none; }
         }
@@ -180,6 +268,10 @@
         <symbol id="check" viewBox="0 0 24 24"><path d="m5 13 4.5 4.5L19 7"/></symbol>
         <symbol id="send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/></symbol>
         <symbol id="alert" viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="9"/></symbol>
+        <symbol id="plus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M2.5 20.5c.7-4 3.7-6 7.5-6 1.600 0 3 .3 4.200 1M18.5 14v7M15 17.5h7"/></symbol>
+        <symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+        <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+        <symbol id="again" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-3.5L3 10M3 4v6h6M4 13a8 8 0 0 0 14.5 3.5L21 14M21 20v-6h-6"/></symbol>
         <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     </svg>
 
@@ -209,6 +301,10 @@
         </header>
 
         <div class="tools" id="tools">
+            <div class="tabrow">
+                <div class="tabs" role="group" aria-label="List"><button type="button" data-tab="">Jobs</button><button type="button" data-tab="people">People</button></div>
+                <div class="sync"><span id="synced"></span><button class="act quiet" id="refresh" type="button"><svg class="i" aria-hidden="true"><use href="#again"/></svg>Refresh from LinkedIn</button></div>
+            </div>
             <div class="views" id="views" role="group" aria-label="Show"></div>
             <div class="filters">
                 <div class="search">
@@ -236,10 +332,18 @@
 
         <div class="columns">
             <main>
+                <section id="progress" aria-live="polite" hidden></section>
                 <div id="list"><div class="wait"></div><div class="wait"></div><div class="wait"></div><div class="wait"></div></div>
                 <button class="plain" id="more" type="button" hidden></button>
+                <div id="bulk" role="region" aria-label="Actions for the selected people" hidden></div>
             </main>
             <aside id="aside" hidden>
+                <section class="side" id="activity">
+                    <h2>LinkedIn activity</h2>
+                    <div class="meterline"><span>Requests sent today</span><span id="today"></span></div>
+                    <div class="meter"><i id="todayBar"></i></div>
+                    <div class="tallies" id="tallies"></div>
+                </section>
                 <section class="side" id="reach">
                     <h2>People to reach</h2>
                     <p>Hiring contacts nobody has written to yet.</p>
@@ -255,6 +359,7 @@
         </div>
     </div>
     <div id="notice" role="alert" hidden></div>
+    <dialog id="ask" aria-labelledby="askTitle"></dialog>
 
     <script>
         (function () {
@@ -267,23 +372,49 @@
             var STYLES = { 'Remote': 'mint', 'Hybrid': 'violet', 'On-site': 'orange' };
             // Status text comes from modules/outreach.py.
             var STATUS = {
-                'Invited with note': ['blue', 'send'], 'Invited without note': ['blue', 'send'], 'Messaged': ['mint', 'check'],
-                'Already contacted': ['mint', 'check'], 'Unconfirmed': ['amber', 'alert'], 'Failed': ['red', 'alert']
+                'Invited with note': ['blue', 'send', 'Request sent with note'], 'Invited without note': ['violet', 'send', 'Request sent, no note'],
+                'Request pending': ['amber', 'clock', 'Request pending'], 'Connected': ['mint', 'check'], 'Messaged': ['mint', 'send'],
+                'Withdrawn': ['', 'undo'], 'Unconfirmed': ['amber', 'alert'], 'Failed': ['red', 'alert']
             };
+            // What can be done with a person. The server decides who gets which (modules/contacts.py).
+            var ACTIONS = {
+                connect: { label: 'Connect', icon: 'plus', noun: 'connection request', verb: 'Send', doing: 'Sending connection requests' },
+                message: { label: 'Message', icon: 'send', noun: 'message', verb: 'Send', doing: 'Sending messages' },
+                withdraw: { label: 'Withdraw', icon: 'undo', noun: 'request', verb: 'Withdraw', doing: 'Withdrawing requests' },
+                refresh: { doing: 'Refreshing from LinkedIn' }
+            };
+            var OLD_DAYS = 21;
 
             function hasStatus(job, test) { return job.People.some(function (p) { return test.test(p.Status); }); }
             var VIEWS = [
                 { id: '', label: 'All jobs', test: function () { return true; } },
                 { id: 'people', label: 'With a contact', test: function (j) { return j.People.length > 0; } },
                 { id: 'todo', label: 'To contact', test: function (j) { return j.People.some(needsContact); } },
-                { id: 'invited', label: 'Invited', test: function (j) { return hasStatus(j, /^Invited/); } },
+                { id: 'note', label: 'Sent with note', test: function (j) { return hasStatus(j, /^Invited with note/); } },
+                { id: 'nonote', label: 'Sent without note', test: function (j) { return hasStatus(j, /^Invited without/); } },
+                { id: 'connected', label: 'Connected', test: function (j) { return hasStatus(j, /^Connected/); } },
                 { id: 'messaged', label: 'Messaged', test: function (j) { return hasStatus(j, /^Messaged/); } },
                 { id: 'pending', label: 'Waiting for you to apply', test: function (j) { return !j.when; } }
             ];
 
+            function is(test) { return function (p) { return test.test(p.Status); }; }
+            var PEOPLE_VIEWS = [
+                { id: '', label: 'Everyone', test: function () { return true; } },
+                { id: 'todo', label: 'To contact', test: needsContact },
+                { id: 'note', label: 'Sent with note', test: is(/^Invited with note/) },
+                { id: 'nonote', label: 'Sent without note', test: is(/^Invited without/) },
+                { id: 'waiting', label: 'Waiting for an answer', extra: true, test: function (p) { return waiting(p); } },   // opened from the side card
+                { id: 'hand', label: 'Sent by hand', test: is(/^Request pending/) },
+                { id: 'old', label: 'Waiting 3+ weeks', test: function (p) { return waiting(p) && p.Sent && daysSince(p.Sent) >= OLD_DAYS; } },
+                { id: 'connected', label: 'Connected', test: is(/^Connected/) },
+                { id: 'messaged', label: 'Messaged', test: is(/^Messaged/) },
+                { id: 'withdrawn', label: 'Withdrawn', test: is(/^Withdrawn/) }
+            ];
+
             var $ = function (id) { return document.getElementById(id); };
-            var jobs = [], shown = [], limit = STEP, loaded = false, reached = {}, perDay = {};
-            var DEFAULTS = { view: '', q: '', date: '', day: '', style: '', type: '', sort: 'date-desc' };
+            var jobs = [], shown = [], limit = STEP, loaded = false, perDay = {};
+            var people = [], byKey = {}, info = {}, picked = {}, watching = false, jobTime = {};
+            var DEFAULTS = { tab: '', view: '', q: '', date: '', day: '', style: '', type: '', sort: 'date-desc' };
             var state = Object.assign({}, DEFAULTS);
 
             // ---- helpers ----
@@ -336,7 +467,15 @@
                 $('notice').textContent = text; $('notice').hidden = false;
                 clearTimeout(notice.timer); notice.timer = setTimeout(function () { $('notice').hidden = true; }, 7000);
             }
-            function needsContact(p) { return /^(Not contacted|Failed)$/.test(p.Status) && !reached[p.Link]; }
+            function needsContact(p) { return /^(Not contacted|Failed)$/.test(p.Status); }
+            function waiting(p) { return p.Can.indexOf('withdraw') >= 0; }
+            function daysSince(day) { return Math.round((new Date().setHours(0, 0, 0, 0) - fromKey(day)) / 864e5); }
+            function ago(day) {
+                var n = daysSince(day);
+                return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 14 ? n + ' days ago' : n < 60 ? Math.floor(n / 7) + ' weeks ago' : Math.floor(n / 30) + ' months ago';
+            }
+            function isPeople() { return state.tab === 'people'; }
+            function views() { return isPeople() ? PEOPLE_VIEWS : VIEWS; }
 
             function prepare(job, index) {
                 var stamp = job.Date_Applied && job.Date_Applied !== 'Pending' ? new Date(job.Date_Applied.slice(0, 19).replace(' ', 'T')) : null;
@@ -344,7 +483,7 @@
                 job.day = job.when ? dayKey(job.when) : '';
                 job.index = index;
                 job.easy = job.External_Job_link === 'Easy Applied';
-                job.People = job.People || [];
+                job.People = (job.People || []).map(function (p) { return byKey[p.Key] || p; });
                 job.text = [job.Title, job.Company, job.Work_Location].concat(job.People.map(function (p) { return p.Name + ' ' + p.Headline; })).join(' ').toLowerCase();
                 return job;
             }
@@ -375,24 +514,202 @@
                 a.setAttribute('aria-label', 'Open ' + person.Name + ' on LinkedIn');
                 return a;
             }
+            function doButtons(person) {
+                var box = el('div', 'does');
+                person.Can.forEach(function (name) {
+                    var action = ACTIONS[name], b = el('button', 'act ' + name);
+                    b.type = 'button'; b.appendChild(icon(action.icon));
+                    b.appendChild(document.createTextNode(person.Status === 'Messaged' ? 'Follow up' : action.label));
+                    b.setAttribute('aria-label', b.textContent + ': ' + person.Name);
+                    b.addEventListener('click', function () { ask(name, [person]); });
+                    box.appendChild(b);
+                });
+                if (safe(person.Link)) box.appendChild(openButton(person));
+                return box;
+            }
+            function sentText(person) {
+                var details = el('details');
+                details.appendChild(el('summary', '', 'Show what was sent')); details.appendChild(el('p', '', person.Message));
+                return details;
+            }
             function personNode(person) {
                 var box = el('div', 'person'), middle = el('div'), who = el('div', 'who');
                 who.appendChild(el('span', '', person.Name));
                 if (person.Degree) who.appendChild(el('small', '', person.Degree));
                 var look = STATUS[person.Status] || ['', ''], chip = el('span', ('chip ' + look[0]).trim());
                 if (look[1]) chip.appendChild(icon(look[1]));
-                chip.appendChild(document.createTextNode(person.Status));
+                chip.appendChild(document.createTextNode(look[2] || person.Status));
                 who.appendChild(chip); middle.appendChild(who);
+                if (person.Sent && waiting(person)) who.appendChild(el('small', '', 'Sent ' + ago(person.Sent)));
                 var role = middle.appendChild(el('div', 'role', person.Headline || 'Hiring team'));
                 role.title = person.Headline;
                 box.appendChild(badge('face', person.Name)); box.appendChild(middle);
-                if (safe(person.Link)) box.appendChild(openButton(person));
-                if (person.Message) {
-                    var details = el('details');
-                    details.appendChild(el('summary', '', 'Show what was sent')); details.appendChild(el('p', '', person.Message));
-                    box.appendChild(details);
-                }
+                box.appendChild(doButtons(person));
+                if (person.Message) box.appendChild(sentText(person));
                 return box;
+            }
+            // The People tab: the same person, with a tick box and the jobs they belong to.
+            function humanNode(person) {
+                var li = el('li', 'human'), tick = el('input', 'pick'), inner = personNode(person), middle = inner.children[1], job = person.Jobs[person.Jobs.length - 1];
+                tick.type = 'checkbox'; tick.checked = !!picked[person.Key]; tick.disabled = !person.Can.length;
+                tick.setAttribute('aria-label', 'Select ' + person.Name);
+                li.classList.toggle('picked', tick.checked);
+                tick.addEventListener('change', function () { pick([person], tick.checked); li.classList.toggle('picked', tick.checked); });
+                if (job) {
+                    var line = middle.appendChild(el('div', 'for')), real = jobs.filter(function (j) { return j.Job_ID === job.Job_ID; })[0];
+                    line.appendChild(link(real && real.Job_Link, '', job.Title + ' at ' + job.Company));
+                    if (person.Jobs.length > 1) line.appendChild(document.createTextNode(' and ' + count(person.Jobs.length - 1, 'more job')));
+                }
+                li.appendChild(tick);
+                Array.from(inner.children).forEach(function (part) { li.appendChild(part); });
+                return li;
+            }
+            function renderPeople() {
+                var list = $('list'), able = shown.filter(function (p) { return p.Can.length; }); list.textContent = '';
+                var head = list.appendChild(el('div', 'pickall')), label = head.appendChild(el('label')), all = label.appendChild(el('input', 'pick'));
+                all.type = 'checkbox'; all.id = 'pickAll'; all.disabled = !able.length;
+                all.checked = able.length > 0 && able.every(function (p) { return picked[p.Key]; });
+                all.addEventListener('change', function () { pick(able, all.checked); renderPeople(); $('pickAll').focus(); });
+                label.appendChild(document.createTextNode('Select all ' + number(able.length)));
+                var group = list.appendChild(el('ul', 'group'));
+                shown.slice(0, limit).forEach(function (p) { group.appendChild(humanNode(p)); });
+                showMore();
+            }
+
+            // ---- acting on people ----
+            function pick(who, on) {
+                who.forEach(function (p) { if (on) picked[p.Key] = 1; else delete picked[p.Key]; });
+                var all = $('pickAll');
+                if (all) all.checked = shown.every(function (p) { return !p.Can.length || picked[p.Key]; });
+                drawBulk();
+            }
+            function drawBulk() {
+                var bar = $('bulk'), chosen = people.filter(function (p) { return picked[p.Key]; });
+                bar.hidden = !isPeople() || !chosen.length;
+                if (bar.hidden) return;
+                bar.textContent = '';
+                bar.appendChild(el('b', '', number(chosen.length) + ' selected')).setAttribute('role', 'status');
+                ['connect', 'message', 'withdraw'].forEach(function (name) {
+                    var able = chosen.filter(function (p) { return p.Can.indexOf(name) >= 0; });
+                    if (!able.length) return;
+                    var b = bar.appendChild(el('button', 'act ' + name)); b.type = 'button';
+                    b.appendChild(icon(ACTIONS[name].icon)); b.appendChild(document.createTextNode(ACTIONS[name].label + ' ' + number(able.length)));
+                    b.addEventListener('click', function () { ask(name, able); });
+                });
+                var clear = bar.appendChild(el('button', 'act quiet', 'Clear')); clear.type = 'button';
+                clear.addEventListener('click', function () { picked = {}; update(true); });
+            }
+            // Close to what modules/outreach.py writes; long job titles are shortened there as well.
+            function fill(template, person) {
+                var job = person.Jobs[person.Jobs.length - 1] || { Title: '', Company: '' };
+                var first = person.Name.split(/\s+/).map(function (w) { return w.replace(/[^\p{L}\p{N}'-]/gu, ''); }).filter(function (w) { return w.length > 1 && !/^(mr|mrs|ms|miss|dr|prof|er|ca|adv)$/i.test(w); })[0] || 'there';
+                if (first === first.toUpperCase() || first === first.toLowerCase()) first = first[0].toUpperCase() + first.slice(1).toLowerCase();
+                var values = { first_name: first, job_title: job.Title, company: job.Company.split(/\s+[|–—-]\s+/)[0], my_name: info.my_name };
+                return template.replace(/\{(\w+)\}/g, function (all, key) { return key in values ? values[key] : all; }).trim();
+            }
+            function ask(name, who) {
+                if (info.running) return notice('Wait until the current list is done, or stop it first.');
+                if (info.bot_running) return notice('The bot is applying to jobs. Stop it first, both use the same browser.');
+                var action = ACTIONS[name], box = $('ask'), left = Math.max(0, info.daily_limit - info.sent_today);
+                var most = name === 'connect' ? left : info.most_per_run[name], n = Math.min(most, who.length);
+                if (!n) return notice("Today's " + info.daily_limit + ' connection requests are used up. Continue tomorrow, or raise the limit in the control panel under Networking.');
+                who = who.slice(0, n); box.textContent = '';
+                box.appendChild(el('h2', '', action.verb + ' ' + (n === 1 ? (name === 'withdraw' ? 'the request to ' : 'a ' + action.noun + ' to ') + who[0].Name : count(n, action.noun)) + '?')).id = 'askTitle';
+                if (n > 1) box.appendChild(el('p', 'names', 'To ' + who.slice(0, 4).map(function (p) { return p.Name; }).join(', ') + (n > 4 ? ' and ' + number(n - 4) + ' more' : '') + '.'));
+                else box.appendChild(el('p', 'names', who[0].Jobs.length ? who[0].Jobs[who[0].Jobs.length - 1].Title + ' at ' + who[0].Jobs[who[0].Jobs.length - 1].Company : who[0].Headline));
+
+                var writing = null, fallback = null, area = null;
+                if (name !== 'withdraw') {
+                    writing = el('div');
+                    if (name === 'connect') {
+                        var set = box.appendChild(el('fieldset')); set.appendChild(el('legend', '', 'How should it go out?'));
+                        [['With a note', 'Free accounts get only a few a month'], ['Without a note', 'Does not use up a note']].forEach(function (o, i) {
+                            var label = set.appendChild(el('label', 'option')), radio = label.appendChild(el('input'));
+                            radio.type = 'radio'; radio.name = 'how'; radio.checked = !i;
+                            label.appendChild(document.createTextNode(o[0])); label.appendChild(el('small', '', o[1]));
+                            radio.addEventListener('change', function () { writing.hidden = i === 1; });
+                        });
+                    }
+                    var title = writing.appendChild(el('label', '', name === 'connect' ? 'Note' : 'Message')); title.htmlFor = 'text'; title.style.fontWeight = 700;
+                    area = writing.appendChild(el('textarea')); area.id = 'text'; area.value = name === 'connect' ? info.note : info.message;
+                    var insert = writing.appendChild(el('div', 'insert')), bubble = writing.appendChild(el('p', 'bubble')), counter = writing.appendChild(el('p', 'count'));
+                    var preview = function () {
+                        var filled = fill(area.value, who[0]); bubble.textContent = filled || 'Nothing written yet.';
+                        counter.textContent = 'What ' + who[0].Name + ' gets.' + (name === 'connect' ? ' ' + filled.length + ' of 200 characters' + (filled.length > 200 ? '; it will be shortened to fit.' : '.') : '');
+                    };
+                    [['first_name', 'First name'], ['job_title', 'Job title'], ['company', 'Company'], ['my_name', 'My name']].forEach(function (part) {
+                        var b = insert.appendChild(el('button', '', '+ ' + part[1])); b.type = 'button';
+                        b.addEventListener('click', function () { area.setRangeText('{' + part[0] + '}', area.selectionStart, area.selectionEnd, 'end'); area.focus(); preview(); });
+                    });
+                    area.addEventListener('input', preview); preview();
+                    if (name === 'connect') {
+                        var label = writing.appendChild(el('label', 'check')); fallback = label.appendChild(el('input', 'pick'));
+                        fallback.type = 'checkbox'; fallback.checked = info.allow_without_note;
+                        label.appendChild(document.createTextNode('If my notes for this month run out, send without one'));
+                    }
+                    box.appendChild(writing);
+                }
+                var tip = name === 'withdraw' ? 'You can\'t send ' + (n === 1 ? 'this person' : 'these people') + ' a new request for up to 3 weeks.'
+                    : name === 'connect' ? info.sent_today + ' of ' + info.daily_limit + ' requests used today.' : 'Messages go out from your LinkedIn account.';
+                box.appendChild(el('p', 'tip', tip + ' A Chrome window opens and works through the list' + (n > 2 ? ' in about ' + Math.ceil(n * 30 / 60) + ' minutes' : '') + '. Leave it open.'));
+                var foot = box.appendChild(el('div', 'foot')), no = foot.appendChild(el('button', 'act quiet', 'Cancel')), yes = foot.appendChild(el('button', 'act ' + name, action.verb + (n > 1 ? ' ' + number(n) : '')));
+                no.type = yes.type = 'button';
+                no.addEventListener('click', function () { box.close(); });
+                yes.addEventListener('click', function () {
+                    var withText = writing && !writing.hidden;
+                    if (withText && !area.value.trim()) { bubble.textContent = 'Write something first' + (name === 'connect' ? ', or choose "Without a note".' : '.'); area.focus(); return; }
+                    box.close();
+                    begin({ action: name, keys: who.map(function (p) { return p.Key; }), template: withText ? area.value : '', allow_without_note: withText && fallback ? fallback.checked : true });
+                });
+                box.showModal(); no.focus();
+            }
+            function begin(task) {
+                fetch('/api/outreach', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(task) }).then(function (r) {
+                    return r.json().then(function (body) { if (!r.ok) throw new Error(body.error); });
+                }).then(function () { picked = {}; watching = true; watch(); toTop(); })
+                  .catch(function (e) { notice(e instanceof TypeError ? 'Not started. Check that the start window is still open.' : e.message); });
+            }
+            function watch() {
+                var before = JSON.stringify([info.running, info.progress]);
+                loadPeople().then(function () {
+                    if (JSON.stringify([info.running, info.progress]) !== before) { jobs.forEach(function (j, i) { prepare(j, i); }); drawProgress(); buildSide(); update(true); }
+                }).catch(function () {}).finally(function () { if (info.running || watching && !info.progress.finished) setTimeout(watch, 2000); });
+            }
+            function drawProgress() {
+                var box = $('progress'), p = info.progress, results = p.results || [];
+                box.hidden = !watching; box.textContent = '';
+                if (box.hidden) return;
+                var good = results.filter(function (r) { return r.ok; }).length, over = !info.running;
+                box.className = over ? 'over' : '';
+                var line = box.appendChild(el('div', 'line')), words = line.appendChild(el('div')), b = line.appendChild(el('button', 'act', over ? 'Close' : 'Stop'));
+                words.appendChild(el('h2', '', !over ? ACTIONS[p.action].doing : p.action === 'refresh' ? (p.message ? 'Refreshed' : 'Refresh finished') : good + ' of ' + p.total + ' done'));
+                if (over && p.action === 'refresh' && !/^Pending/.test(p.message)) words.firstChild.textContent = 'Not refreshed';
+                words.appendChild(el('p', '', over ? (p.finished ? p.message : 'It stopped unexpectedly. The details are in outreach_run.log in the "all excels" folder.')
+                    : p.action === 'refresh' ? 'Reading your sent requests and newest connections. Nothing is sent.' : results.length + ' of ' + p.total + '. There is a short pause between people.'));
+                b.type = 'button'; b.hidden = !over && p.action === 'refresh';
+                b.addEventListener('click', function () {
+                    if (over) { watching = false; drawProgress(); return; }
+                    b.disabled = true; b.textContent = 'Stopping…'; fetch('/api/stop', { method: 'POST' });
+                });
+                if (!over && p.total) box.appendChild(el('div', 'track')).appendChild(el('i')).style.width = results.length / p.total * 100 + '%';
+                if (results.length) {
+                    var list = box.appendChild(el('ul'));
+                    results.slice().reverse().forEach(function (r) {
+                        var li = list.appendChild(el('li')); li.appendChild(icon(r.ok ? 'check' : 'alert'));
+                        li.appendChild(document.createTextNode(r.name)); li.appendChild(el('span', '', (STATUS[r.status] || [])[2] || r.status));
+                    });
+                }
+            }
+            function loadPeople() {
+                return fetch('/api/outreach').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (data) {
+                    info = data; people = data.people; byKey = {};
+                    people.forEach(function (p) {
+                        byKey[p.Key] = p;
+                        p.text = [p.Name, p.Headline].concat(p.Jobs.map(function (j) { return j.Title + ' ' + j.Company; })).join(' ').toLowerCase();
+                    });
+                    Object.keys(picked).forEach(function (k) { if (!byKey[k] || !byKey[k].Can.length) delete picked[k]; });
+                    if (info.running) watching = true;
+                });
             }
             function jobNode(job, withDate) {
                 var li = el('li', 'job'), main = el('div'), where = el('div', 'where'), meta = el('div', 'meta');
@@ -436,6 +753,9 @@
                     }
                     group.appendChild(jobNode(job, !byDay));
                 });
+                showMore();
+            }
+            function showMore() {
                 var left = shown.length - limit;
                 $('more').hidden = left <= 0;
                 $('more').textContent = 'Show ' + Math.min(STEP, left) + ' more of ' + number(left) + ' left';
@@ -492,7 +812,7 @@
                     button.setAttribute('aria-label', dayName(fromKey(key)) + ', ' + n + ' applied');
                     button.addEventListener('mouseenter', function () { readout(key); });
                     button.addEventListener('focus', function () { readout(key); });
-                    button.addEventListener('click', function () { state.date = ''; set('day', state.day === key ? '' : key); });
+                    button.addEventListener('click', function () { state.tab = state.date = ''; set('day', state.day === key ? '' : key); });
                     $('bars').appendChild(button);
                     var name = fromKey(key).toLocaleDateString('en-GB', { month: 'short' });
                     if (!month || month.dataset.name !== name) { month = $('months').appendChild(el('span')); month.dataset.name = name; month.style.flexGrow = 0; }
@@ -511,15 +831,26 @@
 
             // ---- side ----
             function buildSide() {
-                var seen = {}, waiting = [];
+                $('today').textContent = info.sent_today + ' of ' + info.daily_limit;
+                $('todayBar').style.width = Math.min(100, info.sent_today / (info.daily_limit || 1) * 100) + '%';
+                $('synced').textContent = info.synced_at ? 'Refreshed ' + ago(info.synced_at.slice(0, 10)) + ' at ' + info.synced_at.slice(11, 16) : 'Not refreshed yet';
+                $('refresh').disabled = info.running;
+                $('tallies').textContent = '';
+                [['Waiting for an answer', 'waiting'], ['Waiting 3+ weeks', 'old'], ['Connected', 'connected'], ['Messaged', 'messaged']].forEach(function (row) {
+                    var view = PEOPLE_VIEWS.filter(function (v) { return v.id === row[1]; })[0], n = people.filter(view.test).length;
+                    var b = $('tallies').appendChild(el('button', '', row[0])); b.type = 'button'; b.appendChild(el('em', '', number(n)));
+                    b.addEventListener('click', function () { reset(); state.tab = 'people'; state.view = row[1]; update(); toTop(); });
+                });
+
+                var seen = {}, toReach = [];
                 jobs.slice().sort(function (a, b) { return (b.when || 0) - (a.when || 0); }).forEach(function (j) {
                     j.People.forEach(function (p) {
-                        if (needsContact(p) && safe(p.Link) && !seen[p.Link]) { seen[p.Link] = 1; waiting.push([p, j]); }
+                        if (needsContact(p) && safe(p.Link) && !seen[p.Link]) { seen[p.Link] = 1; toReach.push([p, j]); }
                     });
                 });
-                $('reach').hidden = !waiting.length;
+                $('reach').hidden = !toReach.length;
                 $('reachList').textContent = '';
-                waiting.slice(0, 5).forEach(function (pair) {
+                toReach.slice(0, 5).forEach(function (pair) {
                     var box = el('div', 'person'), middle = el('div'), open = openButton(pair[0]);
                     middle.appendChild(el('div', 'who', pair[0].Name));
                     middle.appendChild(el('div', 'role', pair[1].Title + ' at ' + pair[1].Company)).title = pair[1].Title + ' at ' + pair[1].Company;
@@ -527,7 +858,7 @@
                     box.appendChild(badge('face', pair[0].Name)); box.appendChild(middle); box.appendChild(open);
                     $('reachList').appendChild(box);
                 });
-                $('reachAll').textContent = 'See all ' + number(waiting.length);
+                $('reachAll').textContent = 'See all ' + number(toReach.length);
 
                 var firms = {};
                 jobs.forEach(function (j) { if (known(j.Company)) firms[j.Company] = (firms[j.Company] || 0) + 1; });
@@ -538,33 +869,46 @@
                     button.type = 'button'; button.title = name;
                     bar.style.width = firms[name] / firms[top[0]] * 100 + '%'; bar.style.background = hueOf(name)[0];
                     button.appendChild(el('span', '', name)); button.appendChild(el('em', '', firms[name])); button.appendChild(bar);
-                    button.addEventListener('click', function () { reset(); state.q = name; update(); toTop(); });
+                    button.addEventListener('click', function () { reset(); state.tab = ''; state.q = name; update(); toTop(); });
                     $('firms').appendChild(button);
                 });
-                $('aside').hidden = !jobs.length;
+                $('aside').hidden = !jobs.length && !people.length;
             }
 
             // ---- page ----
             function update(keepLimit) {
                 if (!loaded) return;
                 if (!keepLimit) limit = STEP;
-                var filtered = jobs.filter(passesFilters);
-                var view = VIEWS.filter(function (v) { return v.id === state.view; })[0] || VIEWS[0];
-                shown = filtered.filter(view.test).sort(compare);
-                VIEWS.forEach(function (v) {
-                    v.button.setAttribute('aria-pressed', v === view);
-                    v.count.textContent = number(filtered.filter(v.test).length);
+                var words = state.q.toLowerCase().split(/\s+/);
+                var filtered = isPeople() ? people.filter(function (p) { return words.every(function (w) { return p.text.indexOf(w) >= 0; }); }) : jobs.filter(passesFilters);
+                var view = views().filter(function (v) { return v.id === state.view; })[0] || views()[0];
+                shown = filtered.filter(view.test);
+                if (!isPeople()) shown.sort(compare);
+                else if (view.id === 'old') shown.sort(function (a, b) { return a.Sent < b.Sent ? -1 : 1; });
+                else shown.sort(function (a, b) { return lastTouch(b) - lastTouch(a); });
+                $('views').textContent = '';
+                views().forEach(function (v) {
+                    if (v.extra && v !== view) return;
+                    var b = $('views').appendChild(el('button', '', v.label)); b.type = 'button'; b.dataset.view = v.id;
+                    b.setAttribute('aria-pressed', v === view);
+                    b.appendChild(el('span', '', number(filtered.filter(v.test).length)));
                 });
+                document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tab === state.tab); });
+                ['date', 'style', 'type', 'sort'].forEach(function (id) { $(id).hidden = isPeople(); });
+                $('q').placeholder = isPeople() ? 'Search person, job or company' : 'Search job, company, city or person'; $('q').setAttribute('aria-label', $('q').placeholder);
+                drawBulk();
                 ['q', 'date', 'style', 'type', 'sort'].forEach(function (id) {
                     $(id).value = state[id]; $(id).classList.toggle('on', state[id] !== DEFAULTS[id]);
                 });
-                $('clear').hidden = !Object.keys(DEFAULTS).some(function (k) { return k !== 'sort' && state[k]; });
+                $('clear').hidden = !Object.keys(DEFAULTS).some(function (k) { return k !== 'sort' && k !== 'tab' && state[k]; });
                 $('clear').lastElementChild.textContent = state.day ? 'Clear ' + dayName(fromKey(state.day)) : 'Clear filters';
                 $('export').disabled = !shown.length;
                 markDay();
 
-                if (!jobs.length) showEmpty('No applications yet', 'Start the bot from the control panel. Every job it applies to appears here.', 'Open control panel', function () { location.href = '/'; });
-                else if (!shown.length) showEmpty('No jobs match', 'Try a different search or remove a filter.', 'Clear filters', clearFilters);
+                if (isPeople() && !people.length) showEmpty('No people yet', 'Hiring contacts of the jobs you apply to appear here. Refresh from LinkedIn to add the requests you already sent.', 'Refresh from LinkedIn', function () { begin({ action: 'refresh' }); });
+                else if (!isPeople() && !jobs.length) showEmpty('No applications yet', 'Start the bot from the control panel. Every job it applies to appears here.', 'Open control panel', function () { location.href = '/'; });
+                else if (!shown.length) showEmpty(isPeople() ? 'Nobody here' : 'No jobs match', 'Try a different search or remove a filter.', 'Clear filters', clearFilters);
+                else if (isPeople()) renderPeople();
                 else renderList();
 
                 // Kept in the address, so a refresh or bookmark brings back the same view.
@@ -573,7 +917,9 @@
                 history.replaceState(null, '', params.toString() ? '?' + params : location.pathname);
             }
             function set(key, value) { state[key] = value; update(); }
-            function reset() { state = Object.assign({}, DEFAULTS, { sort: state.sort }); }
+            function reset() { state = Object.assign({}, DEFAULTS, { sort: state.sort, tab: state.tab }); }
+            function lastTouch(p) { return Math.max(+new Date((p.Date || p.Sent || '2000-01-01').slice(0, 10)), p.Jobs.reduce(function (m, j) { return Math.max(m, jobTime[j.Job_ID] || 0); }, 0)); }
+            function openTab(tab) { reset(); state.tab = tab; picked = {}; update(); }
             function clearFilters() { reset(); update(); $('q').focus({ preventScroll: true }); }
             function toTop() { $('tools').scrollIntoView({ block: 'start' }); }
 
@@ -584,13 +930,16 @@
                     return '"' + v.replace(/"/g, '""') + '"';
                 };
                 var lines = [['Job title', 'Company', 'Location', 'Work style', 'Date applied', 'Job link', 'Hiring team', 'LinkedIn profiles', 'Contact status']];
-                shown.forEach(function (j) {
+                if (isPeople()) {
+                    lines = [['Name', 'LinkedIn profile', 'Headline', 'Status', 'Request sent', 'Jobs', 'Text sent']];
+                    shown.forEach(function (p) { lines.push([p.Name, p.Link, p.Headline, p.Status, p.Sent, p.Jobs.map(function (j) { return j.Title + ' at ' + j.Company; }).join('; '), p.Message]); });
+                } else shown.forEach(function (j) {
                     var each = function (key) { return j.People.map(function (p) { return p[key]; }).join('; '); };
                     lines.push([j.Title, j.Company, known(j.Work_Location), known(j.Work_Style), j.when ? j.when.toLocaleString() : 'Not applied yet', j.Job_Link, each('Name'), each('Link'), each('Status')]);
                 });
                 var a = el('a');
                 a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(function (l) { return l.map(cell).join(','); }).join('\r\n')], { type: 'text/csv' }));
-                a.download = 'applied-jobs.csv'; a.click();
+                a.download = isPeople() ? 'hiring-contacts.csv' : 'applied-jobs.csv'; a.click();
                 setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
             }
 
@@ -606,19 +955,25 @@
             if (!/^(date-(asc|desc)|(title|company)-asc)$/.test(state.sort)) state.sort = DEFAULTS.sort;
             if (!/^(\d{4}-\d\d-\d\d)?$/.test(state.day)) state.day = '';
 
-            VIEWS.forEach(function (v) {
-                v.button = el('button', '', v.label); v.button.type = 'button';
-                v.count = v.button.appendChild(el('span'));
-                v.button.addEventListener('click', function () { set('view', v.id); });
-                $('views').appendChild(v.button);
+            if (state.tab !== 'people') state.tab = '';
+
+            $('views').addEventListener('click', function (e) {
+                var b = e.target.closest('button'); if (!b) return;
+                picked = {}; set('view', b.dataset.view);
+                Array.from($('views').children).forEach(function (x) { if (x.dataset.view === state.view) x.focus(); });
+            });
+            document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { openTab(b.dataset.tab); }); });
+            $('refresh').addEventListener('click', function () {
+                if (info.bot_running) notice('The bot is applying to jobs. Stop it first, both use the same browser.');
+                else begin({ action: 'refresh' });
             });
             $('q').addEventListener('input', function () { set('q', this.value.trimStart()); });
             $('date').addEventListener('change', function () { state.day = ''; set('date', this.value); });
             ['style', 'type', 'sort'].forEach(function (id) { $(id).addEventListener('change', function () { set(id, this.value); }); });
             $('clear').addEventListener('click', clearFilters);
             $('export').addEventListener('click', exportCsv);
-            $('more').addEventListener('click', function () { limit += STEP; renderList(); });
-            $('reachAll').addEventListener('click', function () { reset(); state.view = 'todo'; update(); toTop(); });
+            $('more').addEventListener('click', function () { limit += STEP; if (isPeople()) renderPeople(); else renderList(); });
+            $('reachAll').addEventListener('click', function () { reset(); state.tab = 'people'; state.view = 'todo'; update(); toTop(); });
             $('bars').addEventListener('mouseleave', function () { readout(); });
             $('bars').addEventListener('keydown', function (e) {
                 var next = { ArrowLeft: 'previousElementSibling', ArrowRight: 'nextElementSibling' }[e.key];
@@ -634,14 +989,15 @@
             showTheme();
 
             function load() {
-                fetch('/applied-jobs').then(function (r) {
+                loadPeople().then(function () { return fetch('/applied-jobs'); }).then(function (r) {
                     if (r.status === 404) return [];           // nothing applied to yet
                     if (!r.ok) throw new Error(r.status);
                     return r.json();
                 }).then(function (data) {
                     jobs = data.map(prepare); loaded = true;
-                    jobs.forEach(function (j) { j.People.forEach(function (p) { if (p.Link && /^(Invited|Messaged|Unconfirmed)/.test(p.Status)) reached[p.Link] = 1; }); });
-                    summarise(); buildChart(); buildSide(); update();
+                    jobs.forEach(function (j) { jobTime[j.Job_ID] = +j.when || 0; });
+                    summarise(); buildChart(); buildSide(); update(); drawProgress();
+                    if (info.running) watch();
                 }).catch(function () {
                     $('summary').textContent = 'Could not load your applications.';
                     showEmpty('Could not load your applications', 'Check that the start window is still open, then try again.', 'Try again', load);

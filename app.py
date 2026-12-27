@@ -34,7 +34,7 @@ import importlib
 
 import config_schema
 from config import _overrides
-from modules import updater
+from modules import contacts, updater
 
 app = Flask(__name__)
 CORS(app)
@@ -155,12 +155,26 @@ def _coerce(field_type: str, value):
 # Bot subprocess management (run / stop / status / logs)
 # ===========================================================================
 _bot_proc = None
+_bot_kind = 'apply'       # or 'outreach': both use the same browser profile, so only one runs at a time
 _bot_lock = threading.Lock()
 
 
 def _bot_command():
     '''The command used to launch the bot. Isolated so tests can monkeypatch it.'''
     return [sys.executable, os.path.join(ROOT, "runAiBot.py")]
+
+
+def _launch(command: list, log_path: str, kind: str) -> None:
+    '''Start `command` with its output in `log_path`. Call with _bot_lock held.'''
+    global _bot_proc, _bot_kind
+    popen_kwargs = {"cwd": ROOT, "stderr": subprocess.STDOUT}
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        popen_kwargs["start_new_session"] = True
+    # Truncate the log at the start of each run.
+    _bot_proc = subprocess.Popen(command, stdout=open(log_path, "w", encoding="utf-8"), **popen_kwargs)
+    _bot_kind = kind
 
 
 def _is_running() -> bool:
@@ -251,16 +265,19 @@ _HISTORY_FIELDS = {
 _OUTREACH_CSV = 'outreach_history.csv'
 
 
-def _people_by_job() -> dict:
-    """{job id: [people of its hiring team]} from the bot's outreach history."""
-    people = {}
-    path = os.path.join(PATH, _OUTREACH_CSV)
-    if os.path.exists(path):
-        with open(path, 'r', encoding='utf-8', newline='') as f:
-            for row in csv.DictReader(f):
-                people.setdefault(row['Job ID'], []).append(
-                    {key: row.get(key) or '' for key in ('Name', 'Link', 'Degree', 'Headline', 'Status', 'Message', 'Date')})
-    return people
+def _read_csv(name: str) -> list:
+    """All rows of one of the bot's history files, [] when it doesn't exist yet."""
+    path = os.path.join(PATH, name)
+    if not os.path.exists(path):
+        return []
+    with open(path, 'r', encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f))
+
+
+def _people(jobs: list) -> dict:
+    """{key: person} for everyone known, see modules/contacts.py."""
+    return contacts.build_people(jobs, _read_csv(_OUTREACH_CSV),
+                                 contacts.load_json(os.path.join(PATH, 'linkedin_network.json')))
 
 
 @app.route('/applied-jobs', methods=['GET'])
@@ -270,17 +287,16 @@ def get_applied_jobs():
     if not os.path.exists(csv_path):
         return jsonify({"error": "No applications history found yet."}), 404
     try:
-        people = _people_by_job()
+        rows = _read_csv(_HISTORY_CSV)
+        by_job = {}
+        for person in _people(rows).values():
+            for job in person['Jobs']:
+                by_job.setdefault(job['Job_ID'], []).append(person)
         jobs = []
-        with open(csv_path, 'r', encoding='utf-8') as f:
-            for row in csv.DictReader(f):
-                job = {key: row.get(col, '') for col, key in _HISTORY_FIELDS.items()}
-                job['People'] = people.get(job['Job_ID'], [])
-                if not job['People'] and job['HR_Name'] not in ('', None, 'Unknown'):
-                    # Applied before the bot kept an outreach history.
-                    job['People'] = [{'Name': job['HR_Name'], 'Link': job['HR_Link'], 'Degree': '',
-                                      'Headline': '', 'Status': 'Not contacted', 'Message': '', 'Date': ''}]
-                jobs.append(job)
+        for row in rows:
+            job = {key: row.get(col, '') for col, key in _HISTORY_FIELDS.items()}
+            job['People'] = by_job.get(job['Job_ID'], [])
+            jobs.append(job)
         return jsonify(jobs)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -311,6 +327,90 @@ def mark_job_applied(job_id):
         return jsonify({"message": "Date Applied updated."}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+# ===========================================================================
+# Contacting people from the applied-jobs page (runOutreach.py does the work)
+# ===========================================================================
+# LinkedIn restricts accounts that do a lot in one go. Requests have their own daily limit.
+_MOST_PER_RUN = {'message': 25, 'withdraw': 50}
+
+
+def _outreach_command():
+    '''The command that works through outreach_task.json. Isolated so tests can monkeypatch it.'''
+    return [sys.executable, os.path.join(ROOT, "runOutreach.py"), os.path.abspath(PATH)]
+
+
+@app.route('/api/outreach', methods=['GET'])
+def api_outreach():
+    """Everyone known, what is running, and the texts and limits from the settings."""
+    settings, personal = _effective_config()['settings'], _effective_config()['personals']
+    with _bot_lock:
+        running = _is_running()
+    return jsonify({
+        "running": running and _bot_kind == 'outreach',
+        "bot_running": running and _bot_kind == 'apply',
+        "progress": contacts.load_json(os.path.join(PATH, 'outreach_progress.json')),
+        "people": list(_people(_read_csv(_HISTORY_CSV)).values()),
+        "synced_at": contacts.load_json(os.path.join(PATH, 'linkedin_network.json')).get('synced_at', ''),
+        "sent_today": contacts.invites_sent_on(_read_csv(_OUTREACH_CSV), datetime.now().strftime('%Y-%m-%d')),
+        "daily_limit": settings['max_connect_requests_per_day'],
+        "most_per_run": _MOST_PER_RUN,
+        "note": settings['connect_request_message'],
+        "message": settings['hr_direct_message'],
+        "allow_without_note": settings['connect_without_note'],
+        "my_name": ' '.join(filter(None, (personal['first_name'], personal['middle_name'], personal['last_name']))),
+    })
+
+
+@app.route('/api/outreach', methods=['POST'])
+def api_outreach_start():
+    """
+    Start {action: connect|message|withdraw|refresh, keys: [...], template, allow_without_note}.
+    Only people the page may act on are accepted, and never more than today's limit.
+    """
+    # This acts as the user on LinkedIn, so no other website may trigger it.
+    if request.headers.get('Origin', request.host_url.rstrip('/')) != request.host_url.rstrip('/'):
+        return jsonify({"error": "Not allowed from another website."}), 403
+    data = request.get_json(silent=True)
+    action = data.get('action') if isinstance(data, dict) else None
+    if action not in ('connect', 'message', 'withdraw', 'refresh'):
+        return jsonify({"error": "Unknown action."}), 400
+    known = _people(_read_csv(_HISTORY_CSV))
+    task = {"action": action, "people": [], "template": str(data.get('template') or '').strip(),
+            "allow_without_note": data.get('allow_without_note') is True}
+    if action == 'refresh':
+        task["known"] = list(known)
+    else:
+        keys = data.get('keys') if isinstance(data.get('keys'), list) else []
+        task["people"] = [known[k] for k in dict.fromkeys(map(str, keys)) if k in known and action in known[k]["Can"]]
+        if not task["people"]:
+            return jsonify({"error": "Nobody in this selection can get that. Reload the page and try again."}), 400
+        if action == 'message' and not task["template"]:
+            return jsonify({"error": "Write a message first."}), 400
+        most = _MOST_PER_RUN.get(action)
+        if action == 'connect':
+            sent = contacts.invites_sent_on(_read_csv(_OUTREACH_CSV), datetime.now().strftime('%Y-%m-%d'))
+            most = max(0, _effective_config()['settings']['max_connect_requests_per_day'] - sent)
+            if not most:
+                return jsonify({"error": "Today's limit for connection requests is reached. Continue tomorrow."}), 400
+        task["people"] = task["people"][:most]
+    with _bot_lock:
+        if _is_running():
+            return jsonify({"error": "The bot is applying to jobs. Stop it first, both use the same browser."
+                            if _bot_kind == 'apply' else "This is already running."}), 409
+        try:
+            try:
+                os.remove(os.path.join(PATH, 'outreach_stop'))
+            except FileNotFoundError:
+                pass
+            contacts.save_json(os.path.join(PATH, 'outreach_task.json'), task)
+            contacts.save_json(os.path.join(PATH, 'outreach_progress.json'),
+                               {"action": action, "total": len(task["people"]), "results": [], "finished": False, "message": ""})
+            _launch(_outreach_command(), os.path.join(PATH, 'outreach_run.log'), 'outreach')
+        except Exception as err:
+            return jsonify({"error": str(err)}), 500
+    return jsonify({"running": True, "total": len(task["people"])})
 
 
 # ===========================================================================
@@ -387,24 +487,14 @@ def api_save_config():
 @app.route('/api/run', methods=['POST'])
 def api_run():
     '''Starts the bot as a subprocess if it isn't already running.'''
-    global _bot_proc
     with _bot_lock:
+        if _is_running() and _bot_kind == 'outreach':
+            return jsonify({"running": False, "error": "The bot is contacting people right now. Start again when that is done."}), 409
         if _is_running():
             return jsonify({"running": True, "pid": _bot_proc.pid,
                             "message": "The tool is already running."})
         try:
-            # Truncate the log at the start of each run.
-            log_file = open(LOG_PATH, "w", encoding="utf-8")
-            popen_kwargs = {
-                "cwd": ROOT,
-                "stdout": log_file,
-                "stderr": subprocess.STDOUT,
-            }
-            if os.name == "nt":
-                popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-            else:
-                popen_kwargs["start_new_session"] = True
-            _bot_proc = subprocess.Popen(_bot_command(), **popen_kwargs)
+            _launch(_bot_command(), LOG_PATH, 'apply')
         except Exception as err:
             return jsonify({"running": False, "error": str(err)}), 500
         try:
@@ -420,6 +510,11 @@ def api_stop():
     '''Stops the running bot subprocess (and its children where possible).'''
     global _bot_proc
     with _bot_lock:
+        if _is_running() and _bot_kind == 'outreach':
+            # Let it finish the current person: killed between sending and saving, that person
+            # would look like nobody ever wrote to them.
+            open(os.path.join(PATH, 'outreach_stop'), 'w').close()
+            return jsonify({"running": True, "stopping": True})
         if _bot_proc is not None:
             _terminate(_bot_proc)
             _bot_proc = None
@@ -433,7 +528,7 @@ def api_status():
     with _bot_lock:
         running = _is_running()
         pid = _bot_proc.pid if (running and _bot_proc is not None) else None
-        return jsonify({"running": running, "pid": pid})
+        return jsonify({"running": running, "pid": pid, "kind": _bot_kind})
 
 
 @app.route('/api/logs', methods=['GET'])

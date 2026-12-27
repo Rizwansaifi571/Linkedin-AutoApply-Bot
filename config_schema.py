@@ -267,6 +267,21 @@ SCHEMA = [
         ],
     },
     {
+        "section": "Networking",
+        "fields": [
+            _f("Networking", "settings", "connect_hr", "Contact the hiring team after applying", "bool",
+               "After each application, send a connection request to the people LinkedIn lists under 'Meet the hiring team'. Someone who is already your connection gets a direct message instead. Nobody is contacted twice."),
+            _f("Networking", "settings", "connect_request_message", "Connection request note", "textarea",
+               "At most 200 characters once filled in; longer notes are shortened. You can use {first_name}, {job_title}, {company} and {my_name}. Leave empty to never send a note."),
+            _f("Networking", "settings", "connect_without_note", "Still connect when notes run out", "bool",
+               "Without Premium, LinkedIn allows only a few personalised notes a month. On = keep sending requests without a note after that. Off = stop sending them."),
+            _f("Networking", "settings", "hr_direct_message", "Message to existing connections", "textarea",
+               "Sent when someone on the hiring team is already your 1st-degree connection. Uses the same placeholders. Leave empty to never message anyone."),
+            _f("Networking", "settings", "max_connect_requests_per_day", "Connection requests per day", "number",
+               "The most connection requests to send in one day. LinkedIn restricts accounts that send too many, so keep this low."),
+        ],
+    },
+    {
         "section": "Run settings",
         "fields": [
             _f("Run settings", "settings", "run_non_stop", "Run continuously until stopped", "bool",

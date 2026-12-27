@@ -53,6 +53,7 @@ from modules.open_chrome import *
 from modules.helpers import *
 from modules.clickers_and_finders import *
 from modules.validator import validate_config
+from modules import outreach
 
 if use_AI:
     from modules.ai.connections import create_ai_client, extract_skills, answer_question, close_ai_client, reset_ai_availability
@@ -1823,7 +1824,7 @@ def screenshot(driver: WebDriver, job_id: str, failedAt: str) -> str:
 def submitted_jobs(job_id: str, title: str, company: str, work_location: str, work_style: str, description: str, experience_required: int | Literal['Unknown', 'Error in extraction'], 
                    skills: list[str] | Literal['In Development'], hr_name: str | Literal['Unknown'], hr_link: str | Literal['Unknown'], resume: str, 
                    reposted: bool, date_listed: datetime | Literal['Unknown'], date_applied:  datetime | Literal['Pending'], job_link: str, application_link: str, 
-                   questions_list: set | None, connect_request: Literal['In Development']) -> None:
+                   questions_list: set | None, connect_request: str) -> None:
     '''
     Function to create or update the Applied jobs CSV file, once the application is submitted successfully
     '''
@@ -1846,6 +1847,56 @@ def submitted_jobs(job_id: str, title: str, company: str, work_location: str, wo
         logger.error("Failed to update submitted jobs list!", exc_info=e)
         pyautogui.alert("Failed to update the excel of applied jobs!\nProbably because of 1 of the following reasons:\n1. The file is currently open or in use by another program\n2. Permission denied to write to the file\n3. Failed to find the file", "Failed Logging")
 
+
+
+outreach_file_name = os.path.join(os.path.dirname(file_name), "outreach_history.csv")
+invite_limit_reached = False
+
+def reach_out_to_hiring_team(job_id: str, title: str, company: str, contacts: list[dict], applied: bool) -> None:
+    '''
+    Invite (or message, when already connected) the job posters among `contacts`, and record
+    everyone in the outreach file. Works in a separate tab, so the search results stay put.
+    Only a closed browser is raised; any other problem must not stop the applications.
+    '''
+    global invite_limit_reached
+    try:
+        rows = outreach.load_outreach(outreach_file_name)
+        # If the outcome can't be saved (file open in Excel), the same person would be
+        # contacted again for the next job. So check before sending anything.
+        open(outreach_file_name, 'a', encoding='utf-8').close()
+    except (OSError, csv.Error) as e:
+        logger.warning("Cannot write %s, so nobody was contacted. Is it open in Excel? %s", outreach_file_name, e)
+        return
+
+    done = outreach.contacted_links(rows)
+    invites_today = outreach.invites_sent_on(rows, datetime.now().strftime('%Y-%m-%d'))
+    for contact in contacts:
+        connected = contact["degree"] == "1st"
+        status, text = outreach.NOT_CONTACTED, ""
+        if contact["link"] in done:
+            status = outreach.ALREADY_CONTACTED
+        elif not connect_hr or not applied or not contact["role"]:
+            pass
+        elif not connected and (invite_limit_reached or invites_today >= max_connect_requests_per_day):
+            print_lg(f'Not inviting {contact["name"]}: the limit for connection requests is reached.')
+        else:
+            try:
+                driver.switch_to.new_window('tab')
+                keep_page_active()
+                status, text = outreach.contact_person(driver, contact, title, company, full_name,
+                                                       connect_request_message, hr_direct_message, connect_without_note)
+            except outreach.InviteLimitReached as e:
+                invite_limit_reached = True
+                print_lg(f"LinkedIn's invitation limit is reached, no more requests in this run. {e}")
+            finally:
+                if driver.current_window_handle != linkedIn_tab: driver.close()
+                driver.switch_to.window(linkedIn_tab)
+            if not connected and status in (outreach.INVITED, outreach.INVITED_WITH_NOTE, outreach.UNCONFIRMED): invites_today += 1
+        try:
+            outreach.record_outreach(outreach_file_name, job_id, contact, status, text)
+        except OSError as e:
+            logger.error('Could not record contact "%s" (%s): %s', contact["name"], status, e)
+        print_lg(f'Hiring team: {contact["name"]} - {status}')
 
 
 # The "Save this application?" confirmation that the modal's Dismiss button raises.
@@ -2118,7 +2169,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                     date_applied = "Pending"
                     hr_link = "Unknown"
                     hr_name = "Unknown"
-                    connect_request = "In Development" # Still in development
+                    connect_request = "No contact listed"
                     date_listed = "Unknown"
                     skills = "Needs an AI" # Still in development
                     resume = "Pending"
@@ -2141,26 +2192,17 @@ def apply_to_jobs(search_terms: list[str]) -> None:
 
 
                     # Hiring Manager info
+                    hiring_contacts = []
                     try:
-                        hr_info_card = WebDriverWait(driver,2).until(EC.presence_of_element_located((By.CLASS_NAME, "hirer-card__hirer-information")))
-                        hr_link = hr_info_card.find_element(By.TAG_NAME, "a").get_attribute("href")
-                        hr_name = hr_info_card.find_element(By.TAG_NAME, "span").text
-                        # if connect_hr:
-                        #     driver.switch_to.new_window('tab')
-                        #     driver.get(hr_link)
-                        #     wait_span_click("More")
-                        #     wait_span_click("Connect")
-                        #     wait_span_click("Add a note")
-                        #     message_box = driver.find_element(By.XPATH, "//textarea")
-                        #     message_box.send_keys(connect_request_message)
-                        #     if close_tabs: driver.close()
-                        #     driver.switch_to.window(linkedIn_tab) 
-                        # def message_hr(hr_info_card):
-                        #     if not hr_info_card: return False
-                        #     hr_info_card.find_element(By.XPATH, ".//span[normalize-space()='Message']").click()
-                        #     message_box = driver.find_element(By.XPATH, "//div[@aria-label='Write a message…']")
-                        #     message_box.send_keys()
-                        #     try_xp(driver, "//button[normalize-space()='Send']")        
+                        hiring_contacts = outreach.read_hiring_contacts(driver, job_id)
+                        if hiring_contacts:
+                            main_contact = next((c for c in hiring_contacts if c["role"]), hiring_contacts[0])
+                            hr_link, hr_name = main_contact["link"], main_contact["name"]
+                            connect_request = "See outreach_history.csv"
+                        else:       # the old layout
+                            hr_info_card = driver.find_element(By.CLASS_NAME, "hirer-card__hirer-information")
+                            hr_link = hr_info_card.find_element(By.TAG_NAME, "a").get_attribute("href")
+                            hr_name = hr_info_card.find_element(By.TAG_NAME, "span").text
                     except Exception as e:
                         print_lg(f'HR info was not given for "{title}" with Job ID: {job_id}!')
                         # print_lg(e)
@@ -2391,6 +2433,9 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                     if application_link == "Easy Applied": easy_applied_count += 1
                     else:   external_jobs_count += 1
                     applied_jobs.add(job_id)
+                    # After the application is safely on file, so nothing here can lose it.
+                    if hiring_contacts:
+                        reach_out_to_hiring_team(job_id, title, company, hiring_contacts, applied=date_applied != "Pending")
 
 
 

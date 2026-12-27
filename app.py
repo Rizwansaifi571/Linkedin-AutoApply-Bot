@@ -279,7 +279,24 @@ _HISTORY_FIELDS = {
     'Job Link': 'Job_Link',
     'External Job link': 'External_Job_link',
     'Date Applied': 'Date_Applied',
+    'Work Location': 'Work_Location',
+    'Work Style': 'Work_Style',
 }
+# Written by modules/outreach.py. Read here with plain csv: importing that module would load
+# Selenium and open the bot's log file from this process too.
+_OUTREACH_CSV = 'outreach_history.csv'
+
+
+def _people_by_job() -> dict:
+    """{job id: [people of its hiring team]} from the bot's outreach history."""
+    people = {}
+    path = os.path.join(PATH, _OUTREACH_CSV)
+    if os.path.exists(path):
+        with open(path, 'r', encoding='utf-8', newline='') as f:
+            for row in csv.DictReader(f):
+                people.setdefault(row['Job ID'], []).append(
+                    {key: row.get(key) or '' for key in ('Name', 'Link', 'Degree', 'Headline', 'Status', 'Message', 'Date')})
+    return people
 
 
 @app.route('/applied-jobs', methods=['GET'])
@@ -289,10 +306,17 @@ def get_applied_jobs():
     if not os.path.exists(csv_path):
         return jsonify({"error": "No applications history found yet."}), 404
     try:
+        people = _people_by_job()
         jobs = []
         with open(csv_path, 'r', encoding='utf-8') as f:
             for row in csv.DictReader(f):
-                jobs.append({key: row.get(col, '') for col, key in _HISTORY_FIELDS.items()})
+                job = {key: row.get(col, '') for col, key in _HISTORY_FIELDS.items()}
+                job['People'] = people.get(job['Job_ID'], [])
+                if not job['People'] and job['HR_Name'] not in ('', None, 'Unknown'):
+                    # Applied before the bot kept an outreach history.
+                    job['People'] = [{'Name': job['HR_Name'], 'Link': job['HR_Link'], 'Degree': '',
+                                      'Headline': '', 'Status': 'Not contacted', 'Message': '', 'Date': ''}]
+                jobs.append(job)
         return jsonify(jobs)
     except Exception as e:
         return jsonify({"error": str(e)}), 500

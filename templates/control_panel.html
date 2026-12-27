@@ -206,13 +206,8 @@
             margin: 0;
         }
         h2.section-h { font-size: 16px; margin: 4px 0 14px; }
-        table.jobs { border-collapse: collapse; width: 100%; font-size: 13px; }
-        table.jobs th, table.jobs td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
-        table.jobs th { background: #f1f4f8; font-weight: 600; }
-        table.jobs tr:nth-child(even) { background: #fafbfc; }
-        table.jobs a { color: var(--brand); text-decoration: none; }
-        table.jobs a:hover { text-decoration: underline; }
-        .tick { color: var(--ok); font-weight: 700; }
+        a.btn { display: inline-block; background: var(--brand); color: #fff; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; text-decoration: none; }
+        a.btn:hover { background: var(--brand-dark); }
         .muted-small { color: var(--muted); font-size: 13px; }
 
         /* --- Responsive --- */
@@ -518,15 +513,11 @@
             panel.appendChild(el('h2', { class: 'section-h', text: 'Activity log' }));
             panel.appendChild(el('pre', { class: 'log', id: 'logPane', text: 'No activity yet.' }));
 
-            var histWrap = el('div', {});
-            histWrap.appendChild(el('h2', { class: 'section-h', text: 'Applied jobs history' }));
-            var refresh = el('button', { class: 'btn secondary', type: 'button', text: 'Refresh history' });
-            refresh.addEventListener('click', loadAppliedJobs);
-            histWrap.appendChild(refresh);
-            var tableHolder = el('div', { id: 'jobsHolder', style: 'overflow-x:auto; margin-top:12px;' });
-            tableHolder.appendChild(el('p', { class: 'muted-small', text: 'Loading history...' }));
-            histWrap.appendChild(tableHolder);
-            panel.appendChild(histWrap);
+            var jobsBox = el('div', { class: 'runbox', style: 'margin-top:16px' });
+            jobsBox.appendChild(el('h2', { class: 'section-h', text: 'Applied jobs' }));
+            jobsBox.appendChild(el('p', { id: 'jobsSummary', text: 'Loading...' }));
+            jobsBox.appendChild(el('a', { class: 'btn', href: '/history', text: 'Open applied jobs and contacts' }));
+            panel.appendChild(jobsBox);
 
             return panel;
         }
@@ -598,63 +589,19 @@
             pollTimer = setTimeout(pollLoop, 1500);
         }
 
-        // ---- applied jobs history ----
+        // ---- applied jobs summary (the full list is the /history page) ----
         function loadAppliedJobs() {
-            var holder = document.getElementById('jobsHolder');
-            if (!holder) return;
+            var line = document.getElementById('jobsSummary');
             fetch('/applied-jobs').then(function (r) {
                 if (r.status === 404) return [];
+                if (!r.ok) throw new Error(r.status);
                 return r.json();
             }).then(function (jobs) {
-                if (!Array.isArray(jobs) || jobs.length === 0) {
-                    holder.innerHTML = '';
-                    holder.appendChild(el('p', { class: 'muted-small', text: 'No applications yet. They will appear here after your first run.' }));
-                    return;
-                }
-                var table = el('table', { class: 'jobs' });
-                var thead = el('thead');
-                var hr = el('tr');
-                ['#', 'Job Title', 'Company', 'HR Contact', 'Link', 'Applied'].forEach(function (h) {
-                    hr.appendChild(el('th', { text: h }));
-                });
-                thead.appendChild(hr);
-                table.appendChild(thead);
-                var tbody = el('tbody');
-                jobs.forEach(function (job, i) {
-                    var tr = el('tr');
-                    tr.appendChild(el('td', { text: String(i + 1) }));
-                    var titleCell = el('td');
-                    if (job.Job_Link) {
-                        titleCell.appendChild(el('a', { href: job.Job_Link, target: '_blank', rel: 'noopener', text: job.Title || 'View' }));
-                    } else { titleCell.textContent = job.Title || ''; }
-                    tr.appendChild(titleCell);
-                    tr.appendChild(el('td', { text: job.Company || '' }));
-                    var hrCell = el('td');
-                    if (job.HR_Name && job.HR_Name !== 'Unknown' && job.HR_Link) {
-                        hrCell.appendChild(el('a', { href: job.HR_Link, target: '_blank', rel: 'noopener', text: job.HR_Name }));
-                    } else { hrCell.textContent = 'N/A'; }
-                    tr.appendChild(hrCell);
-                    var linkCell = el('td');
-                    if (job.External_Job_link === 'Easy Applied') {
-                        linkCell.textContent = 'Easy Applied';
-                    } else if (job.External_Job_link) {
-                        linkCell.appendChild(el('a', { href: job.External_Job_link, target: '_blank', rel: 'noopener', text: 'External' }));
-                    } else { linkCell.textContent = 'N/A'; }
-                    tr.appendChild(linkCell);
-                    var appliedCell = el('td');
-                    if (job.External_Job_link === 'Easy Applied' || (job.Date_Applied && job.Date_Applied !== 'Pending')) {
-                        appliedCell.innerHTML = '<span class="tick">&#10003;</span>';
-                    }
-                    tr.appendChild(appliedCell);
-                    tbody.appendChild(tr);
-                });
-                table.appendChild(tbody);
-                holder.innerHTML = '';
-                holder.appendChild(table);
-            }).catch(function () {
-                holder.innerHTML = '';
-                holder.appendChild(el('p', { class: 'muted-small', text: 'Could not load history.' }));
-            });
+                var withPeople = jobs.filter(function (job) { return job.People.length; }).length;
+                line.textContent = jobs.length
+                    ? jobs.length + (jobs.length === 1 ? ' job' : ' jobs') + ' so far, ' + withPeople + ' with a hiring contact.'
+                    : 'No applications yet. They will appear here after your first run.';
+            }).catch(function () { line.textContent = 'Could not load the applied jobs.'; });
         }
 
         // ---- save / load config ----

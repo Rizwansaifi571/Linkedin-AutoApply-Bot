@@ -26,12 +26,24 @@ Note: RECOMMENDED TO LEAVE IT AS `True`, if you set it `False`, be sure to CLOSE
 # Follow easy applied companies
 follow_companies = False            # True or False, Note: True or False are case-sensitive
 
-## Upcoming features (In Development)
-# # Send connection requests to HR's 
-# connect_hr = True                  # True or False, Note: True or False are case-sensitive
+# After applying, contact the people under "Meet the hiring team" of that job: a connection
+# request, or a direct message to someone who is already a 1st-degree connection.
+connect_hr = False                  # True or False, Note: True or False are case-sensitive
 
-# # What message do you want to send during connection request? (Max. 200 Characters)
-# connect_request_message = ""       # Leave Empty to send connection request without personalized invitation (recommended to leave it empty, since you only get 10 per month without LinkedIn Premium*)
+# The note sent with a connection request, max 200 characters after filling in. You can use
+# {first_name}, {job_title}, {company} and {my_name}. Leave it empty to never send a note.
+connect_request_message = "Hi {first_name}, I just applied for the {job_title} role at {company} and would love to connect. Happy to share more about my experience. Thanks, {my_name}"
+
+# LinkedIn allows only a few personalised invitations a month without Premium. When they are
+# used up: True = still send the request, without a note. False = don't send it.
+connect_without_note = True         # True or False, Note: True or False are case-sensitive
+
+# The direct message sent when the person is already a connection. Same placeholders, no
+# length limit. Leave it empty to never message anyone.
+hr_direct_message = "Hi {first_name}, hope you're doing well! I just applied for the {job_title} role at {company} and saw that you're part of the hiring team. I'm very interested in this position and would be glad to share more about my experience or answer any questions. Would you be open to a quick chat? Thank you, {my_name}"
+
+# Most connection requests to send per day. LinkedIn restricts accounts that send too many.
+max_connect_requests_per_day = 10   # Only Non Negative Integers Eg: 0,1,2,3,....
 
 # Do you want the program to run continuously until you stop it? (Beta)
 run_non_stop = False                # True or False, Note: True or False are case-sensitive

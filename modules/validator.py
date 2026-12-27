@@ -176,8 +176,11 @@ def validate_settings() -> None | ValueError | TypeError:
 
     check_boolean(close_tabs, "close_tabs")
     check_boolean(follow_companies, "follow_companies")
-    # check_boolean(connect_hr, "connect_hr")
-    # check_string(connect_request_message, "connect_request_message", min_length=10)
+    check_boolean(connect_hr, "connect_hr")
+    check_string(connect_request_message, "connect_request_message")
+    check_boolean(connect_without_note, "connect_without_note")
+    check_string(hr_direct_message, "hr_direct_message")
+    check_int(max_connect_requests_per_day, "max_connect_requests_per_day", 0)
 
     check_boolean(run_non_stop, "run_non_stop")
     check_boolean(alternate_sortby, "alternate_sortby")

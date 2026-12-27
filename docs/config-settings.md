@@ -10,6 +10,20 @@ Behaviour of the tool itself, rather than what it says in an application. Mostly
 | `close_tabs` | `False` | Whether to close the tabs opened for external (non-Easy-Apply) applications. **If you set this to `False`, close all tabs before closing the browser.** |
 | `follow_companies` | `False` | Follow a company when submitting an Easy Apply application to it |
 
+## Contacting the hiring team
+
+The **Networking** tab of the control panel. After an application is submitted, the bot
+contacts the people under "Meet the hiring team" of that job. Everyone found is recorded in
+`all excels/outreach_history.csv` and shown on the applied jobs page, even when this is off.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `connect_hr` | `False` | Send a connection request, or a direct message when the person is already a 1st-degree connection. Nobody is contacted twice |
+| `connect_request_message` | a short note | Note sent with the request, shortened to LinkedIn's 200-character limit. Placeholders: `{first_name}`, `{job_title}`, `{company}`, `{my_name}`. Empty = no note |
+| `connect_without_note` | `True` | Without Premium, LinkedIn allows only a few personalised notes a month. `True` keeps sending requests without a note after that, `False` stops sending them |
+| `hr_direct_message` | a short message | Sent to existing connections. Same placeholders. Empty = never message |
+| `max_connect_requests_per_day` | `10` | Daily cap. LinkedIn restricts accounts that send too many invitations |
+
 ## Continuous running (beta)
 
 | Setting | Default | What it does |
@@ -66,7 +80,6 @@ the control panel.
 | Setting | Status |
 |---|---|
 | `generated_resume_path` | Folder for generated resumes. Part of the **experimental, in-development** resume generator |
-| `connect_hr`, `connect_request_message` | Commented out in the file. Would send connection requests to recruiters with an optional personalised message (LinkedIn allows only 10 personalised invitations a month without Premium) |
 
 ---
 

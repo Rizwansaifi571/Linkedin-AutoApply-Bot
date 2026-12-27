@@ -137,6 +137,13 @@ def test_nothing_is_sent_when_the_result_cannot_be_saved(reach, bot, monkeypatch
     assert reach.sent == []
 
 
+def test_the_bot_passes_the_job_for_its_link(reach, monkeypatch):
+    seen = []
+    monkeypatch.setattr(outreach, "contact_person", lambda _d, contact, *a: (seen.append(contact["job_id"]), (outreach.INVITED, ""))[1])
+    reach(person(), job="77")
+    assert seen == ["77"]
+
+
 # --------------------------------- the list --------------------------------
 def test_applied_jobs_include_the_people(client, tmp_path, monkeypatch):
     import app

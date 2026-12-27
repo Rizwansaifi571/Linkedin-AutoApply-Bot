@@ -326,7 +326,7 @@
                     ['Visa sponsorship', '', ['skip_non_sponsoring_jobs', 'skip_jobs_without_sponsorship', 'sponsorship_offered_phrases', 'sponsorship_unavailable_phrases']]] },
                 'Networking': { icon: 'people', intro: 'Reach the hiring team right after you apply.', groups: [
                     ['Connection requests', '', ['connect_hr', 'connect_request_message', 'connect_without_note', 'max_connect_requests_per_day']],
-                    ['People you already know', '', ['hr_direct_message']]] },
+                    ['People you already know', '', ['hr_direct_message', 'hr_referral_message', 'hr_follow_up_message']]] },
                 'Run settings': { icon: 'sliders', intro: 'How the bot behaves while it works.', groups: [
                     ['While running', '', ['run_non_stop', 'run_in_background']],
                     ['Difficult questions', '', ['fallback_yes_and_1', 'pause_at_failed_question', 'pause_before_submit']]] }
@@ -338,7 +338,7 @@
                 on_site: ['On-site', 'Remote', 'Hybrid']
             };
             var WIDE = ['default_resume_path', 'linkedin_filter_query', 'llm_api_url'];
-            var MESSAGES = { connect_request_message: 200, hr_direct_message: 0 };     // character limit, 0 = none
+            var MESSAGES = { connect_request_message: 200, hr_direct_message: 0, hr_referral_message: 0, hr_follow_up_message: 0 };     // character limit, 0 = none
             var TAGS_SHOWN = 14;
 
             var $ = function (id) { return document.getElementById(id); };
@@ -471,7 +471,7 @@
             function messageControl(field, value, id) {
                 var limit = MESSAGES[field.key], box = el('div'), area = el('textarea', 'box'), insert = el('div', 'insert'), preview = el('div', 'preview');
                 area.id = id; area.value = text(value);
-                [['first_name', 'First name'], ['job_title', 'Job title'], ['company', 'Company'], ['my_name', 'My name']].forEach(function (part) {
+                [['first_name', 'First name'], ['job_title', 'Job title'], ['company', 'Company'], ['job_link', 'Job link'], ['my_name', 'My name']].forEach(function (part) {
                     insert.appendChild(button('', '+ ' + part[1], function () {
                         area.setRangeText('{' + part[0] + '}', area.selectionStart, area.selectionEnd, 'end');
                         area.focus(); changedEvent(area);
@@ -481,7 +481,7 @@
                 preview.appendChild(face); preview.appendChild(bubble); preview.appendChild(note);
                 function draw() {
                     var me = [now('first_name'), now('last_name')].filter(Boolean).join(' ') || 'Your name';
-                    var example = { first_name: 'Priya', job_title: 'Data Analyst', company: 'Acme', my_name: me };
+                    var example = { first_name: 'Priya', job_title: 'Data Analyst', company: 'Acme', job_link: 'https://www.linkedin.com/jobs/view/4500000000', my_name: me };
                     var filled = area.value.replace(/\{(\w+)\}/g, function (all, key) { return example[key] || all; }).trim();
                     bubble.textContent = filled || (limit ? 'No note. The request is sent on its own.' : 'No message is sent.');
                     note.textContent = 'Example for Priya Sharma, Data Analyst at Acme.' + (limit ? ' ' + filled.length + ' of ' + limit + ' characters' + (filled.length > limit ? ', so the end will be cut.' : '.') : '');

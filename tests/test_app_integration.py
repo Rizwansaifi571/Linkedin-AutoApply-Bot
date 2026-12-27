@@ -14,6 +14,8 @@ import csv
 import json
 import os
 
+import pytest
+
 
 # --------------------------------- schema -----------------------------------
 def test_schema_endpoint_returns_nonempty_list(client):
@@ -136,3 +138,24 @@ def test_status_reports_not_running(client):
 def test_control_panel_and_history_pages_render(client):
     assert client.get("/").status_code == 200
     assert client.get("/history").status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Other websites open in the same browser must not reach the panel
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("headers", [
+    {"Origin": "https://evil.example"}, {"Origin": "null"}, {"Origin": "http://localhost:9999"}, {"Host": "evil.example:5000"},
+])
+def test_other_websites_are_refused(client, monkeypatch, headers):
+    import app
+    monkeypatch.setattr(app, "_launch", lambda *_: pytest.fail("a website started the bot"))
+    for method, url in (("get", "/api/config"), ("get", "/applied-jobs"), ("post", "/api/config"), ("post", "/api/run"),
+                        ("post", "/api/stop"), ("post", "/api/update"), ("post", "/api/outreach")):
+        reply = getattr(client, method)(url, headers=headers)
+        assert reply.status_code == 403 and "Access-Control-Allow-Origin" not in reply.headers
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1:5000", "localhost:5000"])
+def test_the_panel_itself_is_allowed(client, host):
+    for headers in ({"Host": host}, {"Host": host, "Origin": "http://" + host}):
+        assert client.get("/api/config", headers=headers).status_code == 200

@@ -1883,7 +1883,7 @@ def reach_out_to_hiring_team(job_id: str, title: str, company: str, contacts: li
             try:
                 driver.switch_to.new_window('tab')
                 keep_page_active()
-                status, text = outreach.contact_person(driver, contact, title, company, full_name,
+                status, text = outreach.contact_person(driver, {**contact, "job_id": job_id}, title, company, full_name,
                                                        connect_request_message, hr_direct_message, connect_without_note)
             except outreach.InviteLimitReached as e:
                 invite_limit_reached = True

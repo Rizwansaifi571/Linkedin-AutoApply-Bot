@@ -52,6 +52,7 @@
         /* ---- toolbar ---- */
         .tools { position: sticky; top: 0; z-index: 5; background: var(--ground); margin: 0 -24px; padding: 16px 24px 12px; }
         .views { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px -3px 9px; }
+        @media (min-width: 900px) { .views { flex-wrap: wrap; } }
         .views button { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--surface); font-weight: 650; white-space: nowrap; transition: background .18s, color .18s; }
         .views button:hover { background: var(--raised); }
         .views button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
@@ -73,7 +74,7 @@
         .plain.clear { background: var(--red-bg); color: var(--red); }
 
         /* ---- list ---- */
-        .columns { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 24px; align-items: start; }
+        .columns { overflow-anchor: none; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 24px; align-items: start; }
         .day { display: flex; align-items: baseline; gap: 10px; margin: 26px 6px 10px; }
         .day:first-child { margin-top: 10px; }
         .day h2 { font-size: 21px; font-weight: 750; letter-spacing: -.01em; }
@@ -115,7 +116,7 @@
 
         /* ---- side ---- */
         aside { display: grid; gap: 20px; padding-top: 10px; align-self: stretch; align-content: start; }
-        aside .side:last-child { position: sticky; top: 206px; }
+        aside .side:last-child { position: sticky; top: 256px; }
         .side { background: var(--surface); border-radius: 20px; padding: 20px; box-shadow: var(--lift); }
         .side h2 { font-size: 19px; font-weight: 750; }
         .side > p { margin: 3px 0 14px; color: var(--soft); font-size: 14px; }
@@ -139,7 +140,7 @@
         .act:hover { filter: brightness(1.12); }
         .act:disabled { opacity: .45; cursor: not-allowed; filter: none; }
         .act svg { width: 15px; height: 15px; stroke-width: 2.5; }
-        .act.message { background: var(--mint-bg); color: var(--mint); } .act.withdraw { background: var(--red-bg); color: var(--red); }
+        .act.message { background: var(--mint-bg); color: var(--mint); } .act.follow_up { background: var(--violet-bg); color: var(--violet); } .act.withdraw { background: var(--red-bg); color: var(--red); }
         .act.quiet { background: var(--line); color: var(--ink); }
         .does { display: flex; gap: 8px; }
         .does .open { width: 38px; padding: 0; } .does .open span { display: none; }
@@ -161,7 +162,7 @@
         #bulk { position: sticky; bottom: 16px; z-index: 6; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding: 12px 12px 12px 20px; border-radius: 20px; background: #14163a; color: #fff; box-shadow: 0 16px 40px -12px rgba(10, 10, 50, .55); animation: rise .3s cubic-bezier(.16, 1, .3, 1); }
         #bulk b { margin-right: auto; font-weight: 650; }
         #bulk .act { height: 44px; background: #ffb938; color: #2b1c00; }
-        #bulk .act.message { background: #2fd3a1; color: #00291f; } #bulk .act.withdraw { background: #ff9c9f; color: #3d0008; } #bulk .act.quiet { background: #34376b; color: #fff; }
+        #bulk .act.message { background: #2fd3a1; color: #00291f; } #bulk .act.follow_up { background: #d5c4ff; color: #2a0f6b; } #bulk .act.withdraw { background: #ff9c9f; color: #3d0008; } #bulk .act.quiet { background: #34376b; color: #fff; }
         [data-theme=dark] #bulk { background: #2f3478; } [data-theme=dark] #bulk .act.quiet { background: #474d9c; }
         @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 
@@ -303,7 +304,7 @@
         <div class="tools" id="tools">
             <div class="tabrow">
                 <div class="tabs" role="group" aria-label="List"><button type="button" data-tab="">Jobs</button><button type="button" data-tab="people">People</button></div>
-                <div class="sync"><span id="synced"></span><button class="act quiet" id="refresh" type="button"><svg class="i" aria-hidden="true"><use href="#again"/></svg>Refresh from LinkedIn</button></div>
+                <div class="sync"><span class="chip mint" id="window" title="Close the window itself when you are done" hidden>LinkedIn window open</span><span id="synced"></span><button class="act quiet" id="refresh" type="button"><svg class="i" aria-hidden="true"><use href="#again"/></svg>Refresh from LinkedIn</button></div>
             </div>
             <div class="views" id="views" role="group" aria-label="Show"></div>
             <div class="filters">
@@ -373,17 +374,18 @@
             // Status text comes from modules/outreach.py.
             var STATUS = {
                 'Invited with note': ['blue', 'send', 'Request sent with note'], 'Invited without note': ['violet', 'send', 'Request sent, no note'],
-                'Request pending': ['amber', 'clock', 'Request pending'], 'Connected': ['mint', 'check'], 'Messaged': ['mint', 'send'],
+                'Request pending': ['amber', 'clock', 'Request pending'], 'Connected': ['mint', 'check'], 'Messaged': ['mint', 'send'], 'Followed up': ['mint', 'again'], 'Replied': ['orange', 'check', 'Replied to you'],
                 'Withdrawn': ['', 'undo'], 'Unconfirmed': ['amber', 'alert'], 'Failed': ['red', 'alert']
             };
             // What can be done with a person. The server decides who gets which (modules/contacts.py).
             var ACTIONS = {
                 connect: { label: 'Connect', icon: 'plus', noun: 'connection request', verb: 'Send', doing: 'Sending connection requests' },
                 message: { label: 'Message', icon: 'send', noun: 'message', verb: 'Send', doing: 'Sending messages' },
+                follow_up: { label: 'Follow up', icon: 'again', noun: 'follow-up', verb: 'Send', doing: 'Sending follow-ups' },
                 withdraw: { label: 'Withdraw', icon: 'undo', noun: 'request', verb: 'Withdraw', doing: 'Withdrawing requests' },
                 refresh: { doing: 'Refreshing from LinkedIn' }
             };
-            var OLD_DAYS = 21;
+            var OLD_DAYS = 21, DUE_DAYS = 5;
 
             function hasStatus(job, test) { return job.People.some(function (p) { return test.test(p.Status); }); }
             var VIEWS = [
@@ -393,7 +395,7 @@
                 { id: 'note', label: 'Sent with note', test: function (j) { return hasStatus(j, /^Invited with note/); } },
                 { id: 'nonote', label: 'Sent without note', test: function (j) { return hasStatus(j, /^Invited without/); } },
                 { id: 'connected', label: 'Connected', test: function (j) { return hasStatus(j, /^Connected/); } },
-                { id: 'messaged', label: 'Messaged', test: function (j) { return hasStatus(j, /^Messaged/); } },
+                { id: 'messaged', label: 'Messaged', test: function (j) { return hasStatus(j, /^(Messaged|Followed up)/); } },
                 { id: 'pending', label: 'Waiting for you to apply', test: function (j) { return !j.when; } }
             ];
 
@@ -407,7 +409,9 @@
                 { id: 'hand', label: 'Sent by hand', test: is(/^Request pending/) },
                 { id: 'old', label: 'Waiting 3+ weeks', test: function (p) { return waiting(p) && p.Sent && daysSince(p.Sent) >= OLD_DAYS; } },
                 { id: 'connected', label: 'Connected', test: is(/^Connected/) },
-                { id: 'messaged', label: 'Messaged', test: is(/^Messaged/) },
+                { id: 'messaged', label: 'Messaged', test: is(/^(Messaged|Followed up)/) },
+                { id: 'due', label: 'Follow-up due', test: function (p) { return p.Can.indexOf('follow_up') >= 0 && daysSince(p.Date.slice(0, 10)) >= DUE_DAYS; } },
+                { id: 'replied', label: 'Replied', test: is(/^Replied/) },
                 { id: 'withdrawn', label: 'Withdrawn', test: is(/^Withdrawn/) }
             ];
 
@@ -519,7 +523,7 @@
                 person.Can.forEach(function (name) {
                     var action = ACTIONS[name], b = el('button', 'act ' + name);
                     b.type = 'button'; b.appendChild(icon(action.icon));
-                    b.appendChild(document.createTextNode(person.Status === 'Messaged' ? 'Follow up' : action.label));
+                    b.appendChild(document.createTextNode(action.label));
                     b.setAttribute('aria-label', b.textContent + ': ' + person.Name);
                     b.addEventListener('click', function () { ask(name, [person]); });
                     box.appendChild(b);
@@ -541,6 +545,7 @@
                 chip.appendChild(document.createTextNode(look[2] || person.Status));
                 who.appendChild(chip); middle.appendChild(who);
                 if (person.Sent && waiting(person)) who.appendChild(el('small', '', 'Sent ' + ago(person.Sent)));
+                else if (/^(Messaged|Followed up)$/.test(person.Status) && person.Date) who.appendChild(el('small', '', ago(person.Date.slice(0, 10))));
                 var role = middle.appendChild(el('div', 'role', person.Headline || 'Hiring team'));
                 role.title = person.Headline;
                 box.appendChild(badge('face', person.Name)); box.appendChild(middle);
@@ -589,7 +594,7 @@
                 if (bar.hidden) return;
                 bar.textContent = '';
                 bar.appendChild(el('b', '', number(chosen.length) + ' selected')).setAttribute('role', 'status');
-                ['connect', 'message', 'withdraw'].forEach(function (name) {
+                ['connect', 'message', 'follow_up', 'withdraw'].forEach(function (name) {
                     var able = chosen.filter(function (p) { return p.Can.indexOf(name) >= 0; });
                     if (!able.length) return;
                     var b = bar.appendChild(el('button', 'act ' + name)); b.type = 'button';
@@ -604,8 +609,24 @@
                 var job = person.Jobs[person.Jobs.length - 1] || { Title: '', Company: '' };
                 var first = person.Name.split(/\s+/).map(function (w) { return w.replace(/[^\p{L}\p{N}'-]/gu, ''); }).filter(function (w) { return w.length > 1 && !/^(mr|mrs|ms|miss|dr|prof|er|ca|adv)$/i.test(w); })[0] || 'there';
                 if (first === first.toUpperCase() || first === first.toLowerCase()) first = first[0].toUpperCase() + first.slice(1).toLowerCase();
-                var values = { first_name: first, job_title: job.Title, company: job.Company.split(/\s+[|–—-]\s+/)[0], my_name: info.my_name };
+                var values = { first_name: first, job_title: job.Title, company: job.Company.split(/\s+[|–—-]\s+/)[0], job_link: job.Job_ID ? 'https://www.linkedin.com/jobs/view/' + job.Job_ID : '', my_name: info.my_name };
                 return template.replace(/\{(\w+)\}/g, function (all, key) { return key in values ? values[key] : all; }).trim();
+            }
+            // Texts saved before the job link existed don't have it. Added here, so it can still be deleted.
+            function withLink(template, name, person) {
+                if (!template || template.indexOf('{job_link}') >= 0) return template;
+                if (name !== 'connect') return template + '\n\nJob post: {job_link}';
+                return fill(template + ' {job_link}', person).length <= 200 ? template + ' {job_link}' : template;
+            }
+            // Two choices side by side. `onPick` gets 0 or 1.
+            function choice(box, legend, options, onPick) {
+                var set = box.appendChild(el('fieldset')); set.appendChild(el('legend', '', legend));
+                options.forEach(function (o, i) {
+                    var label = set.appendChild(el('label', 'option')), radio = label.appendChild(el('input'));
+                    radio.type = 'radio'; radio.name = 'choice'; radio.checked = !i;
+                    label.appendChild(document.createTextNode(o[0])); label.appendChild(el('small', '', o[1]));
+                    radio.addEventListener('change', function () { onPick(i); });
+                });
             }
             function ask(name, who) {
                 if (info.running) return notice('Wait until the current list is done, or stop it first.');
@@ -621,23 +642,21 @@
                 var writing = null, fallback = null, area = null;
                 if (name !== 'withdraw') {
                     writing = el('div');
-                    if (name === 'connect') {
-                        var set = box.appendChild(el('fieldset')); set.appendChild(el('legend', '', 'How should it go out?'));
-                        [['With a note', 'Free accounts get only a few a month'], ['Without a note', 'Does not use up a note']].forEach(function (o, i) {
-                            var label = set.appendChild(el('label', 'option')), radio = label.appendChild(el('input'));
-                            radio.type = 'radio'; radio.name = 'how'; radio.checked = !i;
-                            label.appendChild(document.createTextNode(o[0])); label.appendChild(el('small', '', o[1]));
-                            radio.addEventListener('change', function () { writing.hidden = i === 1; });
-                        });
+                    if (name === 'connect') choice(box, 'How should it go out?', [['With a note', 'Free accounts get only a few a month'], ['Without a note', 'Does not use up a note']],
+                        function (i) { writing.hidden = i === 1; });
+                    if (name === 'message') {
+                        var texts = [info.message, info.referral].map(function (t) { return withLink(t, name, who[0]); });
+                        choice(box, 'What is it about?', [['Introduce yourself', 'You applied and would like to talk'], ['Ask for a referral', 'With the link to the job post']],
+                            function (i) { texts[1 - i] = area.value; area.value = texts[i]; preview(); });     // keeps what was typed in the other one
                     }
                     var title = writing.appendChild(el('label', '', name === 'connect' ? 'Note' : 'Message')); title.htmlFor = 'text'; title.style.fontWeight = 700;
-                    area = writing.appendChild(el('textarea')); area.id = 'text'; area.value = name === 'connect' ? info.note : info.message;
+                    area = writing.appendChild(el('textarea')); area.id = 'text'; area.value = withLink({ connect: info.note, message: info.message, follow_up: info.follow_up }[name], name, who[0]);
                     var insert = writing.appendChild(el('div', 'insert')), bubble = writing.appendChild(el('p', 'bubble')), counter = writing.appendChild(el('p', 'count'));
                     var preview = function () {
                         var filled = fill(area.value, who[0]); bubble.textContent = filled || 'Nothing written yet.';
                         counter.textContent = 'What ' + who[0].Name + ' gets.' + (name === 'connect' ? ' ' + filled.length + ' of 200 characters' + (filled.length > 200 ? '; it will be shortened to fit.' : '.') : '');
                     };
-                    [['first_name', 'First name'], ['job_title', 'Job title'], ['company', 'Company'], ['my_name', 'My name']].forEach(function (part) {
+                    [['first_name', 'First name'], ['job_title', 'Job title'], ['company', 'Company'], ['job_link', 'Job link'], ['my_name', 'My name']].forEach(function (part) {
                         var b = insert.appendChild(el('button', '', '+ ' + part[1])); b.type = 'button';
                         b.addEventListener('click', function () { area.setRangeText('{' + part[0] + '}', area.selectionStart, area.selectionEnd, 'end'); area.focus(); preview(); });
                     });
@@ -650,8 +669,8 @@
                     box.appendChild(writing);
                 }
                 var tip = name === 'withdraw' ? 'You can\'t send ' + (n === 1 ? 'this person' : 'these people') + ' a new request for up to 3 weeks.'
-                    : name === 'connect' ? info.sent_today + ' of ' + info.daily_limit + ' requests used today.' : 'Messages go out from your LinkedIn account.';
-                box.appendChild(el('p', 'tip', tip + ' A Chrome window opens and works through the list' + (n > 2 ? ' in about ' + Math.ceil(n * 30 / 60) + ' minutes' : '') + '. Leave it open.'));
+                    : name === 'connect' ? info.sent_today + ' of ' + info.daily_limit + ' requests used today.' : name === 'follow_up' ? 'The conversation is checked first. Anyone who already replied gets nothing and is marked as replied.' : 'Messages go out from your LinkedIn account.';
+                box.appendChild(el('p', 'tip', tip + (info.browser_open ? ' The open LinkedIn window works through the list' : ' A LinkedIn window opens and works through the list') + (n > 2 ? ' in about ' + Math.ceil(n * 30 / 60) + ' minutes' : '') + '. It stays open for your next task.'));
                 var foot = box.appendChild(el('div', 'foot')), no = foot.appendChild(el('button', 'act quiet', 'Cancel')), yes = foot.appendChild(el('button', 'act ' + name, action.verb + (n > 1 ? ' ' + number(n) : '')));
                 no.type = yes.type = 'button';
                 no.addEventListener('click', function () { box.close(); });
@@ -835,8 +854,9 @@
                 $('todayBar').style.width = Math.min(100, info.sent_today / (info.daily_limit || 1) * 100) + '%';
                 $('synced').textContent = info.synced_at ? 'Refreshed ' + ago(info.synced_at.slice(0, 10)) + ' at ' + info.synced_at.slice(11, 16) : 'Not refreshed yet';
                 $('refresh').disabled = info.running;
+                $('window').hidden = !info.browser_open;
                 $('tallies').textContent = '';
-                [['Waiting for an answer', 'waiting'], ['Waiting 3+ weeks', 'old'], ['Connected', 'connected'], ['Messaged', 'messaged']].forEach(function (row) {
+                [['Waiting for an answer', 'waiting'], ['Waiting 3+ weeks', 'old'], ['Connected', 'connected'], ['Messaged', 'messaged'], ['Follow-up due', 'due']].forEach(function (row) {
                     var view = PEOPLE_VIEWS.filter(function (v) { return v.id === row[1]; })[0], n = people.filter(view.test).length;
                     var b = $('tallies').appendChild(el('button', '', row[0])); b.type = 'button'; b.appendChild(el('em', '', number(n)));
                     b.addEventListener('click', function () { reset(); state.tab = 'people'; state.view = row[1]; update(); toTop(); });
@@ -1003,6 +1023,8 @@
                     showEmpty('Could not load your applications', 'Check that the start window is still open, then try again.', 'Try again', load);
                 });
             }
+            // The LinkedIn window may have been closed, or the bot started, while this tab was in the background.
+            addEventListener('focus', function () { if (loaded && !info.running) loadPeople().then(function () { buildSide(); if (info.running) watch(); }).catch(function () {}); });
             load();
         })();
     </script>

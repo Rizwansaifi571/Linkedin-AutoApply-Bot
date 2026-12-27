@@ -20,7 +20,6 @@ SECURITY: this app handles LinkedIn credentials, so it binds to 127.0.0.1 only
 '''
 
 from flask import Flask, request, jsonify, render_template
-from flask_cors import CORS
 import csv
 from datetime import datetime
 import os
@@ -30,6 +29,7 @@ import copy
 import signal
 import subprocess
 import threading
+import time
 import importlib
 
 import config_schema
@@ -37,7 +37,19 @@ from config import _overrides
 from modules import contacts, updater
 
 app = Flask(__name__)
-CORS(app)
+
+
+@app.before_request
+def _only_this_panel():
+    """
+    Refuse other websites open in the same browser: they could otherwise read the saved
+    password or start the bot. Browsers send Origin with every such request. The Host check
+    stops a site that points its own domain name at 127.0.0.1.
+    """
+    own = request.host_url.rstrip('/')
+    if request.host.split(':')[0] not in ('127.0.0.1', 'localhost') or request.headers.get('Origin', own) != own:
+        return jsonify({"error": "Only the control panel on this computer can do this."}), 403
+
 
 # Project root is the folder this file lives in.
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -170,8 +182,13 @@ def _launch(command: list, log_path: str, kind: str) -> None:
     popen_kwargs = {"cwd": ROOT, "stderr": subprocess.STDOUT}
     if os.name == "nt":
         popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        if kind == 'outreach':
+            # Its own console, so closing the start window doesn't kill it and leave Chrome behind.
+            popen_kwargs["creationflags"] |= subprocess.CREATE_NO_WINDOW
     else:
         popen_kwargs["start_new_session"] = True
+    if kind == 'outreach':
+        popen_kwargs["stdin"] = subprocess.PIPE         # breaks when this app ends, which tells it to close the browser
     # Truncate the log at the start of each run.
     _bot_proc = subprocess.Popen(command, stdout=open(log_path, "w", encoding="utf-8"), **popen_kwargs)
     _bot_kind = kind
@@ -333,7 +350,7 @@ def mark_job_applied(job_id):
 # Contacting people from the applied-jobs page (runOutreach.py does the work)
 # ===========================================================================
 # LinkedIn restricts accounts that do a lot in one go. Requests have their own daily limit.
-_MOST_PER_RUN = {'message': 25, 'withdraw': 50}
+_MOST_PER_RUN = {'message': 25, 'follow_up': 25, 'withdraw': 50}
 
 
 def _outreach_command():
@@ -341,16 +358,59 @@ def _outreach_command():
     return [sys.executable, os.path.join(ROOT, "runOutreach.py"), os.path.abspath(PATH)]
 
 
+def _progress() -> dict:
+    return contacts.load_json(os.path.join(PATH, 'outreach_progress.json'))
+
+
+def _is_busy() -> bool:
+    """Is something being done right now? An open LinkedIn window waiting for a task is not."""
+    return _is_running() and (_bot_kind == 'apply' or not _progress().get('finished'))
+
+
+def _give_task(task: dict) -> None:
+    """Hand the task to the LinkedIn window that is still open, or open one. Call with _bot_lock held."""
+    for name in ('outreach_stop', 'outreach_quit'):
+        try:
+            os.remove(os.path.join(PATH, name))
+        except FileNotFoundError:
+            pass
+    waiting = _is_running()
+    task["id"] = str(time.time_ns())
+    contacts.save_json(os.path.join(PATH, 'outreach_progress.json'),
+                       {"action": task["action"], "total": len(task["people"]), "results": [], "finished": False, "message": ""})
+    contacts.save_json(os.path.join(PATH, 'outreach_task.json'), task)
+    if waiting:
+        # The window may have been closed a moment ago, so make sure the task was picked up.
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and _is_running():
+            if _progress().get('started'):
+                return
+            time.sleep(0.2)
+        _terminate(_bot_proc)
+    _launch(_outreach_command(), os.path.join(PATH, 'outreach_run.log'), 'outreach')
+
+
+def _close_waiting_browser() -> None:
+    """The bot needs the browser profile: close the LinkedIn window that waits for a task. Call with _bot_lock held."""
+    open(os.path.join(PATH, 'outreach_quit'), 'w').close()
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline and _is_running():
+        time.sleep(0.2)
+    _terminate(_bot_proc)
+
+
 @app.route('/api/outreach', methods=['GET'])
 def api_outreach():
     """Everyone known, what is running, and the texts and limits from the settings."""
     settings, personal = _effective_config()['settings'], _effective_config()['personals']
     with _bot_lock:
-        running = _is_running()
+        running, busy = _is_running(), _is_busy()
+        progress = _progress()
     return jsonify({
-        "running": running and _bot_kind == 'outreach',
-        "bot_running": running and _bot_kind == 'apply',
-        "progress": contacts.load_json(os.path.join(PATH, 'outreach_progress.json')),
+        "running": busy and _bot_kind == 'outreach',
+        "bot_running": busy and _bot_kind == 'apply',
+        "browser_open": running and _bot_kind == 'outreach',
+        "progress": progress,
         "people": list(_people(_read_csv(_HISTORY_CSV)).values()),
         "synced_at": contacts.load_json(os.path.join(PATH, 'linkedin_network.json')).get('synced_at', ''),
         "sent_today": contacts.invites_sent_on(_read_csv(_OUTREACH_CSV), datetime.now().strftime('%Y-%m-%d')),
@@ -358,27 +418,33 @@ def api_outreach():
         "most_per_run": _MOST_PER_RUN,
         "note": settings['connect_request_message'],
         "message": settings['hr_direct_message'],
+        "referral": settings['hr_referral_message'],
+        "follow_up": settings['hr_follow_up_message'],
         "allow_without_note": settings['connect_without_note'],
-        "my_name": ' '.join(filter(None, (personal['first_name'], personal['middle_name'], personal['last_name']))),
+        "my_name": _my_name(personal),
     })
+
+
+def _my_name(personal: dict) -> str:
+    return ' '.join(filter(None, (personal['first_name'], personal['middle_name'], personal['last_name'])))
 
 
 @app.route('/api/outreach', methods=['POST'])
 def api_outreach_start():
     """
-    Start {action: connect|message|withdraw|refresh, keys: [...], template, allow_without_note}.
+    Start {action: connect|message|follow_up|withdraw|refresh, keys: [...], template, allow_without_note}.
     Only people the page may act on are accepted, and never more than today's limit.
     """
-    # This acts as the user on LinkedIn, so no other website may trigger it.
-    if request.headers.get('Origin', request.host_url.rstrip('/')) != request.host_url.rstrip('/'):
-        return jsonify({"error": "Not allowed from another website."}), 403
     data = request.get_json(silent=True)
     action = data.get('action') if isinstance(data, dict) else None
-    if action not in ('connect', 'message', 'withdraw', 'refresh'):
+    if action not in ('connect', 'message', 'follow_up', 'withdraw', 'refresh'):
         return jsonify({"error": "Unknown action."}), 400
     known = _people(_read_csv(_HISTORY_CSV))
     task = {"action": action, "people": [], "template": str(data.get('template') or '').strip(),
-            "allow_without_note": data.get('allow_without_note') is True}
+            "allow_without_note": data.get('allow_without_note') is True,
+            # The settings may have changed since the LinkedIn window was opened.
+            "my_name": _my_name(_effective_config()['personals']),
+            "daily_limit": _effective_config()['settings']['max_connect_requests_per_day']}
     if action == 'refresh':
         task["known"] = list(known)
     else:
@@ -386,28 +452,21 @@ def api_outreach_start():
         task["people"] = [known[k] for k in dict.fromkeys(map(str, keys)) if k in known and action in known[k]["Can"]]
         if not task["people"]:
             return jsonify({"error": "Nobody in this selection can get that. Reload the page and try again."}), 400
-        if action == 'message' and not task["template"]:
+        if action in ('message', 'follow_up') and not task["template"]:
             return jsonify({"error": "Write a message first."}), 400
         most = _MOST_PER_RUN.get(action)
         if action == 'connect':
             sent = contacts.invites_sent_on(_read_csv(_OUTREACH_CSV), datetime.now().strftime('%Y-%m-%d'))
-            most = max(0, _effective_config()['settings']['max_connect_requests_per_day'] - sent)
+            most = max(0, task["daily_limit"] - sent)
             if not most:
                 return jsonify({"error": "Today's limit for connection requests is reached. Continue tomorrow."}), 400
         task["people"] = task["people"][:most]
     with _bot_lock:
-        if _is_running():
+        if _is_busy():
             return jsonify({"error": "The bot is applying to jobs. Stop it first, both use the same browser."
                             if _bot_kind == 'apply' else "This is already running."}), 409
         try:
-            try:
-                os.remove(os.path.join(PATH, 'outreach_stop'))
-            except FileNotFoundError:
-                pass
-            contacts.save_json(os.path.join(PATH, 'outreach_task.json'), task)
-            contacts.save_json(os.path.join(PATH, 'outreach_progress.json'),
-                               {"action": action, "total": len(task["people"]), "results": [], "finished": False, "message": ""})
-            _launch(_outreach_command(), os.path.join(PATH, 'outreach_run.log'), 'outreach')
+            _give_task(task)
         except Exception as err:
             return jsonify({"error": str(err)}), 500
     return jsonify({"running": True, "total": len(task["people"])})
@@ -489,7 +548,9 @@ def api_run():
     '''Starts the bot as a subprocess if it isn't already running.'''
     with _bot_lock:
         if _is_running() and _bot_kind == 'outreach':
-            return jsonify({"running": False, "error": "The bot is contacting people right now. Start again when that is done."}), 409
+            if _is_busy():
+                return jsonify({"running": False, "error": "The bot is contacting people right now. Start again when that is done."}), 409
+            _close_waiting_browser()
         if _is_running():
             return jsonify({"running": True, "pid": _bot_proc.pid,
                             "message": "The tool is already running."})
@@ -511,6 +572,8 @@ def api_stop():
     global _bot_proc
     with _bot_lock:
         if _is_running() and _bot_kind == 'outreach':
+            if not _is_busy():
+                return jsonify({"running": False})      # a window that only waits stays open
             # Let it finish the current person: killed between sending and saving, that person
             # would look like nobody ever wrote to them.
             open(os.path.join(PATH, 'outreach_stop'), 'w').close()
@@ -526,7 +589,7 @@ def api_stop():
 def api_status():
     '''Reports whether the bot subprocess is currently running.'''
     with _bot_lock:
-        running = _is_running()
+        running = _is_busy()
         pid = _bot_proc.pid if (running and _bot_proc is not None) else None
         return jsonify({"running": running, "pid": pid, "kind": _bot_kind})
 

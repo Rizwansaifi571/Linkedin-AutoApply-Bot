@@ -31,8 +31,8 @@ follow_companies = False            # True or False, Note: True or False are cas
 connect_hr = False                  # True or False, Note: True or False are case-sensitive
 
 # The note sent with a connection request, max 200 characters after filling in. You can use
-# {first_name}, {job_title}, {company} and {my_name}. Leave it empty to never send a note.
-connect_request_message = "Hi {first_name}, I just applied for the {job_title} role at {company} and would love to connect. Happy to share more about my experience. Thanks, {my_name}"
+# {first_name}, {job_title}, {company}, {job_link} and {my_name}. Leave it empty to never send a note.
+connect_request_message = "Hi {first_name}, I applied for the {job_title} role at {company} and would love to connect: {job_link} Thanks, {my_name}"
 
 # LinkedIn allows only a few personalised invitations a month without Premium. When they are
 # used up: True = still send the request, without a note. False = don't send it.
@@ -40,7 +40,13 @@ connect_without_note = True         # True or False, Note: True or False are cas
 
 # The direct message sent when the person is already a connection. Same placeholders, no
 # length limit. Leave it empty to never message anyone.
-hr_direct_message = "Hi {first_name}, hope you're doing well! I just applied for the {job_title} role at {company} and saw that you're part of the hiring team. I'm very interested in this position and would be glad to share more about my experience or answer any questions. Would you be open to a quick chat? Thank you, {my_name}"
+hr_direct_message = "Hi {first_name}, hope you're doing well! I just applied for the {job_title} role at {company} ({job_link}) and saw that you're part of the hiring team. I'm very interested in this position and would be glad to share more about my experience or answer any questions. Would you be open to a quick chat? Thank you, {my_name}"
+
+# The other text offered when you message a connection from the People tab: asking for a referral. Same placeholders.
+hr_referral_message = "Hi {first_name}, hope you're doing well! I applied for the {job_title} role at {company}: {job_link} I'm very interested in this position. Would you be open to referring me, or pointing me to the right person? I'm happy to send my resume and any details you need. Thank you, {my_name}"
+
+# Follow-up to someone you already messaged, sent from the People tab of the applied jobs page. Same placeholders.
+hr_follow_up_message = "Hi {first_name}, I wanted to follow up on my application for the {job_title} role at {company}: {job_link} I'm still very interested and would be happy to share anything that helps with your decision. Is there any update on the next steps? Thank you for your time, {my_name}"
 
 # Most connection requests to send per day. LinkedIn restricts accounts that send too many.
 max_connect_requests_per_day = 10   # Only Non Negative Integers Eg: 0,1,2,3,....

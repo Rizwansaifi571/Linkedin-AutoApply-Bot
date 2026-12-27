@@ -6,14 +6,16 @@ GitHub:     https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot
 
 Contacts the people picked on the applied-jobs page: sends connection requests or messages,
 withdraws requests, or refreshes who is pending and who accepted. app.py starts this with a
-task file; it is not meant to be run by hand. It uses the bot's browser and sign-in, so it
-never runs at the same time as the bot.
+task file; it is not meant to be run by hand. The LinkedIn window stays open and waits for the
+next task until it is closed, or app.py ends or needs the browser for the bot: both use the
+same browser profile, so they never run at the same time.
 '''
 
 import csv
 import os
 import random
 import sys
+import threading
 import time
 from datetime import datetime
 
@@ -27,7 +29,7 @@ GAP = (8, 20)               # seconds between two people
 class Progress:
     '''What the page shows while this runs. Saved after every person.'''
     def __init__(self, path: str, action: str, total: int):
-        self.path, self.data = path, {"action": action, "total": total, "results": [], "finished": False, "message": ""}
+        self.path, self.data = path, {"action": action, "total": total, "results": [], "started": True, "finished": False, "message": ""}
         self.save()
 
     def save(self) -> None: contacts.save_json(self.path, self.data)
@@ -67,6 +69,7 @@ def run_task(driver, task: dict, people: list[dict], progress: Progress, folder:
         contact = {"name": person["Name"], "link": person["Link"], "degree": person["Degree"], "headline": person["Headline"],
                    "message_url": person["MessageUrl"]}
         job = person["Jobs"][-1] if person["Jobs"] else {"Job_ID": "", "Title": "", "Company": ""}
+        contact["job_id"] = job["Job_ID"]
         text = ""
         if action == "withdraw":
             try:
@@ -91,42 +94,71 @@ def run_task(driver, task: dict, people: list[dict], progress: Progress, folder:
                 continue
         try:
             status, text = outreach.contact_person(driver, contact, job["Title"], job["Company"], my_name,
-                                                   task["template"], task["template"], task["allow_without_note"])
+                                                   task["template"], task["template"], task["allow_without_note"],
+                                                   follow_up=action == "follow_up")
         except outreach.InviteLimitReached:
             return "LinkedIn's own limit for invitations is reached. Wait about a week before sending more."
+        if action == "follow_up" and status == contacts.MESSAGED: status = contacts.FOLLOWED_UP
         if status != contacts.NOT_CONTACTED: outreach.record_outreach(path, job["Job_ID"], contact, status, text)
         driver.current_window_handle                    # raises when the browser is gone, so the rest isn't marked as failed
         progress.add(person, "Not sent" if status == contacts.NOT_CONTACTED else status, status not in (contacts.NOT_CONTACTED, contacts.FAILED))
     return ""
 
 
-def main(folder: str) -> None:
-    task = contacts.load_json(os.path.join(folder, "outreach_task.json"))
-    progress = Progress(os.path.join(folder, "outreach_progress.json"), task["action"], len(task["people"]))
-    stop_file = os.path.join(folder, "outreach_stop")
-    message = "The browser could not be opened. Close other bot windows and try again."
-    bot = None
+def browser_open(driver) -> bool:
+    '''False once the LinkedIn window was closed. When only its tab was closed, moves to another one.'''
     try:
-        import runAiBot as bot                          # opens Chrome with the bot's profile
-        bot.driver.get("https://www.linkedin.com/login")
+        handles = driver.window_handles
+        if not handles: return False
+        try: driver.current_window_handle
+        except NoSuchWindowException: driver.switch_to.window(handles[-1])
+        return True
+    except WebDriverException:
+        return False
+
+
+def do_task(bot, task: dict, progress: Progress, folder: str, stopped) -> None:
+    message = "Something went wrong, so this stopped early. The details are in outreach_run.log."
+    try:
+        bot.driver.get("https://www.linkedin.com/login")            # goes to the feed when signed in
         if not bot.is_logged_in_LN(): bot.login_LN()
         bot.keep_page_active()
-        message = "Something went wrong, so this stopped early. The details are in outreach_run.log."
         if task["action"] == "refresh": message = refresh(bot.driver, folder, set(task["known"]))
-        else:
-            message = run_task(bot.driver, task, task["people"], progress, folder, bot.full_name,
-                               bot.max_connect_requests_per_day, lambda: os.path.exists(stop_file))
+        else: message = run_task(bot.driver, task, task["people"], progress, folder, task["my_name"], task["daily_limit"], stopped)
     except (OSError, csv.Error) as e:
         message = "The outreach file could not be written. Close it if it is open in Excel, then try again."
-        print(e)
+        print(e, flush=True)
     except WebDriverException as e:
-        message = "The browser window was closed or stopped responding. The people left were not contacted."
-        print(e)
+        message = "The LinkedIn window was closed or stopped responding. The people left were not contacted."
+        print(e, flush=True)
     finally:
         progress.finish(message)
-        if bot and bot.driver:
-            try: bot.driver.quit()
-            except Exception as e: print(e)
+
+
+def main(folder: str) -> None:
+    asked = lambda name: os.path.exists(os.path.join(folder, name))
+    # app.py holds the other end of stdin, so reading it ends when app.py does.
+    panel_closed = threading.Event()
+    threading.Thread(target=lambda: (os.read(0, 1), panel_closed.set()), daemon=True).start()
+    bot, last = None, None
+    while not panel_closed.is_set() and not asked("outreach_quit"):
+        task = contacts.load_json(os.path.join(folder, "outreach_task.json"))
+        if bot and not browser_open(bot.driver): break
+        if task.get("id") == last:
+            time.sleep(1)
+            continue
+        last = task.get("id")
+        progress = Progress(os.path.join(folder, "outreach_progress.json"), task["action"], len(task["people"]))
+        if not bot:
+            try:
+                import runAiBot as bot                  # opens Chrome with the bot's profile
+            finally:
+                if not bot: progress.finish("The browser could not be opened. Close other bot windows and try again.")
+        do_task(bot, task, progress, folder, lambda: asked("outreach_stop") or panel_closed.is_set())
+        if bot.run_in_background: break                 # nobody could close a window they can't see
+    if bot and bot.driver:
+        try: bot.driver.quit()
+        except Exception as e: print(e, flush=True)
 
 
 if __name__ == "__main__":

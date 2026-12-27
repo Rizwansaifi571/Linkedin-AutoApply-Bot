@@ -20,6 +20,8 @@ from urllib.parse import unquote, urlsplit
 INVITED_WITH_NOTE = "Invited with note"
 INVITED = "Invited without note"
 MESSAGED = "Messaged"
+FOLLOWED_UP = "Followed up"
+REPLIED = "Replied"                 # their message is the last one in the conversation
 WITHDRAWN = "Withdrawn"
 ALREADY_CONTACTED = "Already contacted"
 NOT_CONTACTED = "Not contacted"
@@ -30,8 +32,10 @@ PENDING = "Request pending"         # sent by hand, so the bot can't tell whethe
 CONNECTED = "Connected"
 
 # Things that really happened. A later "Failed" or "Not contacted" row never hides one of these.
-_EVENTS = {INVITED_WITH_NOTE, INVITED, MESSAGED, WITHDRAWN, UNCONFIRMED}
+_EVENTS = {INVITED_WITH_NOTE, INVITED, MESSAGED, FOLLOWED_UP, REPLIED, WITHDRAWN, UNCONFIRMED}
+_IN_CONVERSATION = (MESSAGED, FOLLOWED_UP, REPLIED)
 
+FOLLOW_UP_DAYS = 3                  # no follow-up sooner than this after the last message
 RESEND_DAYS = 21                    # LinkedIn blocks a new request for up to 3 weeks after withdrawing
 
 
@@ -52,8 +56,11 @@ def _allowed(person: dict, now: datetime) -> list[str]:
     status = person["Status"]
     if status in (INVITED_WITH_NOTE, INVITED, PENDING, UNCONFIRMED): return ["withdraw"]
     if not person["Jobs"]: return []                    # the texts are about a job
-    if status in (CONNECTED, MESSAGED): return ["message"]
-    if status == WITHDRAWN and person["Date"] > (now - timedelta(days=RESEND_DAYS)).strftime("%Y-%m-%d %H:%M:%S"): return []
+    if status == CONNECTED: return ["message"]
+    if status == REPLIED: return []                     # a real conversation: answer that yourself
+    wait = {WITHDRAWN: RESEND_DAYS, MESSAGED: FOLLOW_UP_DAYS, FOLLOWED_UP: FOLLOW_UP_DAYS}.get(status)
+    if wait and person["Date"] > (now - timedelta(days=wait)).strftime("%Y-%m-%d %H:%M:%S"): return []
+    if status in (MESSAGED, FOLLOWED_UP): return ["follow_up"]
     return ["connect"]
 
 
@@ -81,10 +88,11 @@ def build_people(jobs: list[dict], rows: list[dict], network: dict, now: datetim
         p["Degree"], p["Headline"] = row.get("Degree") or p["Degree"], row.get("Headline") or p["Headline"]
         add_job(p, row.get("Job ID"))
         status = row.get("Status") or ""
+        if status == UNCONFIRMED and row.get("Degree") == "1st": status = MESSAGED     # only connections get messages
         if status in _EVENTS:
             p["Status"], p["Date"] = status, row.get("Date") or ""
             if status in (INVITED, INVITED_WITH_NOTE, UNCONFIRMED): p["Sent"] = p["Date"][:10]
-            if status != WITHDRAWN: p["Message"] = row.get("Message") or ""
+            if status not in (WITHDRAWN, REPLIED): p["Message"] = row.get("Message") or ""
         elif status == FAILED and p["Status"] == NOT_CONTACTED:
             p["Status"], p["Date"] = status, row.get("Date") or ""
 
@@ -105,7 +113,7 @@ def build_people(jobs: list[dict], rows: list[dict], network: dict, now: datetim
         p = people.get(profile_key(seen["link"]))
         if not p: continue
         p["Degree"], p["MessageUrl"] = "1st", seen.get("message_url", "")
-        if p["Status"] != MESSAGED: p["Status"], p["Date"] = CONNECTED, seen.get("connected_on", "")
+        if p["Status"] not in _IN_CONVERSATION: p["Status"], p["Date"] = CONNECTED, seen.get("connected_on", "")
     now = now or datetime.now()
     for p in people.values():
         if p["Degree"] == "1st" and p["Status"] in (NOT_CONTACTED, FAILED): p["Status"] = CONNECTED

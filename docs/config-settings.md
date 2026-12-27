@@ -19,9 +19,11 @@ contacts the people under "Meet the hiring team" of that job. Everyone found is 
 | Setting | Default | What it does |
 |---|---|---|
 | `connect_hr` | `False` | Send a connection request, or a direct message when the person is already a 1st-degree connection. Nobody is contacted twice |
-| `connect_request_message` | a short note | Note sent with the request, shortened to LinkedIn's 200-character limit. Placeholders: `{first_name}`, `{job_title}`, `{company}`, `{my_name}`. Empty = no note |
+| `connect_request_message` | a short note | Note sent with the request, shortened to LinkedIn's 200-character limit. Placeholders: `{first_name}`, `{job_title}`, `{company}`, `{job_link}`, `{my_name}`. Empty = no note |
 | `connect_without_note` | `True` | Without Premium, LinkedIn allows only a few personalised notes a month. `True` keeps sending requests without a note after that, `False` stops sending them |
 | `hr_direct_message` | a short message | Sent to existing connections. Same placeholders. Empty = never message |
+| `hr_referral_message` | a short message | The **Ask for a referral** text when you press **Message** on the applied jobs page. Same placeholders. Never sent automatically |
+| `hr_follow_up_message` | a short message | Sent when you press **Follow up** on the applied jobs page. Same placeholders. Never sent automatically |
 | `max_connect_requests_per_day` | `10` | Daily cap. LinkedIn restricts accounts that send too many invitations |
 
 ### Contacting people from the applied jobs page
@@ -37,7 +39,11 @@ withdraw a request. You always see and confirm the text first, also when `connec
   sends at most 25 messages or withdraws at most 50 requests.
 - Only people who accepted can be messaged. After a withdrawal LinkedIn blocks a new request to
   that person for up to 3 weeks.
-- It uses the bot's browser, so it can't run while the bot is applying.
+- **Follow up** is offered 3 days after your last message. The conversation is checked first:
+  when the last message is theirs, nothing is sent and the person is marked "Replied".
+- The first task opens a LinkedIn window that stays open for the next ones. It closes when you
+  close it, when you close the start window, or when the bot starts applying (both use the same
+  browser). With `run_in_background` on, it closes after every task.
 
 ## Continuous running (beta)
 

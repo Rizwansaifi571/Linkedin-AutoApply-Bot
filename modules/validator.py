@@ -180,6 +180,8 @@ def validate_settings() -> None | ValueError | TypeError:
     check_string(connect_request_message, "connect_request_message")
     check_boolean(connect_without_note, "connect_without_note")
     check_string(hr_direct_message, "hr_direct_message")
+    check_string(hr_referral_message, "hr_referral_message")
+    check_string(hr_follow_up_message, "hr_follow_up_message")
     check_int(max_connect_requests_per_day, "max_connect_requests_per_day", 0)
 
     check_boolean(run_non_stop, "run_non_stop")

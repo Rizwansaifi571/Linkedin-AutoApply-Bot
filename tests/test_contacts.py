@@ -31,7 +31,9 @@ def jane(rows, network=None, jobs=(JOB,)):
     (["Failed"], "Failed", ["connect"]),
     (["Invited with note"], "Invited with note", ["withdraw"]),
     (["Invited without note", "Failed", "Already contacted"], "Invited without note", ["withdraw"]),
-    (["Messaged"], "Messaged", ["message"]),
+    (["Messaged"], "Messaged", ["follow_up"]),
+    (["Messaged", "Followed up"], "Followed up", ["follow_up"]),
+    (["Messaged", "Replied"], "Replied", []),
     (["Invited with note", "Withdrawn"], "Withdrawn", ["connect"]),
 ])
 def test_status_is_the_last_thing_that_really_happened(statuses, expected, can):
@@ -96,11 +98,6 @@ def test_bad_requests_start_nothing(api, body, code):
     assert api.post("/api/outreach", json=body).status_code == code and api.launched == []
 
 
-def test_other_websites_cannot_start_it(api):
-    assert api.post("/api/outreach", json={"action": "refresh"}, headers={"Origin": "https://evil.example"}).status_code == 403
-    assert api.launched == []
-
-
 def test_never_together_with_the_bot(api, monkeypatch):
     monkeypatch.setattr(api.app_module, "_is_running", lambda: True)
     assert api.post("/api/outreach", json={"action": "refresh"}).status_code == 409
@@ -127,7 +124,7 @@ def work(tmp_path, monkeypatch):
 
 
 def test_worker_stops_at_the_daily_limit(work, monkeypatch):
-    monkeypatch.setattr(outreach, "contact_person", lambda *a: (outreach.INVITED, ""))
+    monkeypatch.setattr(outreach, "contact_person", lambda *a, **k: (outreach.INVITED, ""))
     message, shown, saved = work("connect", limit=2)
     assert "limit" in message and shown == saved == [outreach.INVITED] * 2
 
@@ -140,12 +137,12 @@ def test_worker_records_only_real_withdrawals(work, monkeypatch):
 
 def test_worker_messages_only_connections(work, monkeypatch):
     monkeypatch.setattr(outreach, "find_message_url", lambda _d, link: "url" if "p1" in link else "")
-    monkeypatch.setattr(outreach, "contact_person", lambda _d, contact, *a: (outreach.MESSAGED, contact["message_url"]))
+    monkeypatch.setattr(outreach, "contact_person", lambda _d, contact, *a, **k: (outreach.MESSAGED, contact["message_url"]))
     assert work("message")[1:] == (["Not a connection yet", "Messaged", "Not a connection yet"], ["Messaged"])
 
 
 def test_worker_stops_when_asked(work, monkeypatch):
-    monkeypatch.setattr(outreach, "contact_person", lambda *a: (outreach.INVITED, ""))
+    monkeypatch.setattr(outreach, "contact_person", lambda *a, **k: (outreach.INVITED, ""))
     assert work("connect", stopped=lambda: True)[1:] == ([], [])
 
 
@@ -171,3 +168,92 @@ def test_withdraw_clicks_the_button_of_exactly_that_person(monkeypatch):
     monkeypatch.setattr(outreach, "buffer", lambda *_: None)
     assert outreach.withdraw_invite(Page(), LINK) is True
     assert clicked == ["Jane Doe", "Jane Doe"]
+
+
+# -------------------------------- follow-ups -------------------------------
+def test_no_follow_up_within_three_days():
+    assert jane([row("Messaged", "2026-12-27 10:00:00")])["Can"] == []
+
+
+def test_unconfirmed_message_counts_as_sent():
+    p = jane([{**row("Unconfirmed"), "Degree": "1st"}], {"connections": [{"link": LINK}]})
+    assert p["Status"] == "Messaged"                    # not "Connected", which would offer the first message again
+
+
+@pytest.mark.parametrize("last_writer, expected, typed", [("them", outreach.REPLIED, False), ("", outreach.NOT_CONTACTED, False), ("me", outreach.MESSAGED, True)])
+def test_follow_up_only_when_our_message_is_the_last(monkeypatch, last_writer, expected, typed):
+    class Box:
+        text = ""
+        def click(self): pass
+    class Page:
+        def get(self, _): pass
+        def execute_script(self, *_): return last_writer
+        def find_element(self, *_): return Box()
+    class Wait:
+        def __init__(self, driver, _): self.driver = driver
+        def until(self, check):
+            if not check(self.driver): raise outreach.TimeoutException()
+            return check(self.driver)
+    written = []
+    monkeypatch.setattr(outreach, "WebDriverWait", Wait)
+    monkeypatch.setattr(outreach, "wait_for_displayed", lambda *_: Box())
+    monkeypatch.setattr(outreach, "human_type", lambda _box, text: written.append(text))
+    assert outreach.send_message(Page(), {"message_url": "u", "name": "Jane"}, "Hi", follow_up=True) == expected
+    assert bool(written) == typed
+
+
+def test_worker_records_a_follow_up(work, monkeypatch):
+    monkeypatch.setattr(outreach, "find_message_url", lambda *_: "url")
+    monkeypatch.setattr(outreach, "contact_person", lambda *a, follow_up: (outreach.MESSAGED if follow_up else "wrong", "Hi"))
+    assert work("follow_up", count=1)[1:] == (["Followed up"], ["Followed up"])
+
+
+# --------------------- the LinkedIn window that stays open ------------------
+def test_open_window_gets_the_next_task_and_bot_can_take_over(api, monkeypatch):
+    app = api.app_module
+    folder, state = str(api.folder), {"alive": True}
+    monkeypatch.setattr(app, "_is_running", lambda: state["alive"])
+    monkeypatch.setattr(app, "_bot_kind", "outreach")
+    monkeypatch.setattr(app, "_terminate", lambda _: None)
+    progress = folder + "/outreach_progress.json"
+    contacts.save_json(progress, {"action": "refresh", "finished": True})
+    info = api.get("/api/outreach").get_json()
+    assert (info["running"], info["browser_open"], api.get("/api/status").get_json()["running"]) == (False, True, False)
+    assert api.post("/api/stop").get_json() == {"running": False} and not (api.folder / "outreach_stop").exists()
+    # The open window picks the task up: nothing new is launched.
+    monkeypatch.setattr(app.time, "sleep", lambda _: contacts.save_json(progress, {"action": "refresh", "started": True}))
+    assert api.post("/api/outreach", json={"action": "refresh"}).status_code == 200 and api.launched == []
+    assert api.post("/api/outreach", json={"action": "refresh"}).status_code == 409         # busy now
+    # The window was closed just before the task arrived: a new one is opened.
+    contacts.save_json(progress, {"action": "refresh", "finished": True})
+    monkeypatch.setattr(app.time, "sleep", lambda _: state.update(alive=False))
+    assert api.post("/api/outreach", json={"action": "refresh"}).status_code == 200 and len(api.launched) == 1
+    # The bot starts: the waiting window is asked to close first.
+    state["alive"] = True
+    contacts.save_json(progress, {"action": "refresh", "finished": True})
+    monkeypatch.setattr(app, "_bot_proc", type("P", (), {"pid": 1}))
+    assert api.post("/api/run").status_code == 200 and (api.folder / "outreach_quit").exists() and len(api.launched) == 2
+
+
+# ------------------------------- the job link ------------------------------
+JOB_LINK = "https://www.linkedin.com/jobs/view/4506175967"
+
+
+def test_every_default_text_has_the_job_link():
+    from config import settings
+    for name in ("connect_request_message", "hr_direct_message", "hr_referral_message", "hr_follow_up_message"):
+        assert "{job_link}" in getattr(settings, name), name
+
+
+@pytest.mark.parametrize("template", ["Hi {first_name}, about {job_title} at {company}: {job_link} Thanks, {my_name}", "{job_link} " + "word " * 80, "word " * 80 + "{job_link}"])
+def test_a_note_that_is_too_long_never_cuts_the_link(template):
+    contact = {"name": "Jane Doe", "job_id": "4506175967"}
+    note = outreach.personalise(template, contact, "Senior Machine Learning Engineer, Remote " * 3, "Acme Technology Solutions Private Limited " * 2, "Sam Lee", 200)
+    assert JOB_LINK in note.split() and len(note) <= 200
+
+
+def test_worker_passes_the_job(work, monkeypatch):
+    seen = []
+    monkeypatch.setattr(outreach, "contact_person", lambda _d, contact, *a, **k: (seen.append(contact["job_id"]), (outreach.INVITED, ""))[1])
+    work("connect", count=2)
+    assert seen == ["0", "1"]

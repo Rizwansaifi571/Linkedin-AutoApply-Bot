@@ -26,7 +26,7 @@ from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support.ui import WebDriverWait
 
 from modules.clickers_and_finders import wait_for_displayed
-from modules.contacts import (ALREADY_CONTACTED, FAILED, INVITED, INVITED_WITH_NOTE, MESSAGED, NOT_CONTACTED, UNCONFIRMED,
+from modules.contacts import (ALREADY_CONTACTED, FAILED, INVITED, INVITED_WITH_NOTE, MESSAGED, NOT_CONTACTED, REPLIED, UNCONFIRMED,
                               invites_sent_on, profile_key)
 from modules.helpers import buffer, human_type, logger, truncate_for_csv
 
@@ -120,9 +120,11 @@ def _shorten(text: str, limit: int) -> str:
 
 def personalise(template: str, contact: dict, title: str, company: str, my_name: str, limit: int | None = None) -> str:
     '''
-    Fill {first_name}, {job_title}, {company} and {my_name} in `template`. When the result is
-    over `limit`, the job title and company are shortened before the sentence itself is cut.
+    Fill {first_name}, {job_title}, {company}, {job_link} and {my_name} in `template`. When the
+    result is over `limit`, the job title and company are shortened before the sentence itself
+    is cut. The link (built from contact["job_id"]) is never cut: half a link opens nothing.
     '''
+    job_link = f"https://www.linkedin.com/jobs/view/{contact['job_id']}" if contact.get("job_id") else ""
     # "Gowitek | Agentic AI + Digital Transformation Partner" -> "Gowitek"
     company = re.split(r"\s+[|–—-]\s+", plain_text(company).strip())[0]
     title = plain_text(title).strip()
@@ -130,7 +132,7 @@ def personalise(template: str, contact: dict, title: str, company: str, my_name:
     def fill(title: str, company: str) -> str:
         text = template
         for key, value in (("first_name", first_name_of(contact.get("name", ""))), ("job_title", title),
-                           ("company", company), ("my_name", plain_text(my_name))):
+                           ("company", company), ("job_link", job_link), ("my_name", plain_text(my_name))):
             text = text.replace("{" + key + "}", value)
         return plain_text(text).strip()
 
@@ -138,7 +140,10 @@ def personalise(template: str, contact: dict, title: str, company: str, my_name:
     if limit is None or len(text) <= limit: return text
     title = _shorten(re.split(r"\s*[(|,]|\s+[–—-]\s+", title)[0] or title, 45)
     company = _shorten(company, 35)
-    return _shorten(fill(title, company), limit)
+    text = fill(title, company)
+    if len(text) <= limit or not job_link or job_link not in text: return _shorten(text, limit)
+    rest = re.sub(r"\s+", " ", text.replace(job_link, "")).strip()
+    return _shorten(rest, limit - len(job_link) - 1) + " " + job_link
 #>
 
 
@@ -216,14 +221,32 @@ def send_invite(driver: WebDriver, contact: dict, note_for, allow_without_note: 
     return _finish_invite(driver, INVITED), ""
 
 
-def send_message(driver: WebDriver, contact: dict, text: str) -> str:
-    '''Message someone who is already a connection. Returns the status.'''
+# Who wrote the last message of the conversation the message box belongs to.
+_LAST_WRITER_JS = r"""
+    let box = document.querySelector("div.msg-form__contenteditable[contenteditable='true']");
+    while (box && !box.querySelector('.msg-s-message-list-content')) box = box.parentElement;
+    const last = box && [...box.querySelectorAll('div.msg-s-event-listitem[data-event-urn]')].pop();
+    return last ? (last.classList.contains('msg-s-event-listitem--other') ? 'them' : 'me') : '';"""
+
+
+def send_message(driver: WebDriver, contact: dict, text: str, follow_up: bool = False) -> str:
+    '''
+    Message someone who is already a connection. Returns the status. A follow-up is sent only
+    when the earlier conversation is on the page and the last message in it is ours.
+    '''
     if not contact.get("message_url") or not text: return NOT_CONTACTED
     driver.get(contact["message_url"])
     composer = wait_for_displayed(driver, _composer_xpath, 15)
     if (composer.text or "").strip():
         logger.info("There is an unsent draft to %s. Left it alone.", contact["name"])
         return NOT_CONTACTED
+    if follow_up:
+        try:
+            writer = WebDriverWait(driver, 12).until(lambda d: d.execute_script(_LAST_WRITER_JS))
+        except TimeoutException:
+            logger.info("The conversation with %s did not load, so no follow-up was sent.", contact["name"])
+            return NOT_CONTACTED
+        if writer == "them": return REPLIED
     composer.click()
     # Enter may be set to "send" in the account's settings, Shift+Enter is always a new line.
     for index, line in enumerate(text.split("\n")):
@@ -403,7 +426,7 @@ def record_outreach(path: str, job_id: str, contact: dict, status: str, message:
 
 
 def contact_person(driver: WebDriver, contact: dict, title: str, company: str, my_name: str,
-                   note_template: str, message_template: str, allow_without_note: bool) -> tuple[str, str]:
+                   note_template: str, message_template: str, allow_without_note: bool, follow_up: bool = False) -> tuple[str, str]:
     '''
     Message a 1st-degree connection, invite anyone else. Returns (status, text sent).
     Raises InviteLimitReached; every other browser problem becomes the status FAILED.
@@ -411,7 +434,7 @@ def contact_person(driver: WebDriver, contact: dict, title: str, company: str, m
     try:
         if contact.get("degree") == "1st":
             text = personalise(message_template, contact, title, company, my_name)
-            status = send_message(driver, contact, text)
+            status = send_message(driver, contact, text, follow_up)
             return status, text if status in (MESSAGED, UNCONFIRMED) else ""
         return send_invite(driver, contact, lambda limit: personalise(note_template, contact, title, company, my_name, limit),
                            allow_without_note)

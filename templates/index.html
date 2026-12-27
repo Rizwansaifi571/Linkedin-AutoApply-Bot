@@ -18,41 +18,8 @@
             document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         })();
     </script>
+    <link rel="stylesheet" href="/static/app.css">
     <style>
-        @font-face { font-family: Bricolage; src: url(/static/fonts/bricolage-grotesque-latin.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
-        @font-face { font-family: Figtree; src: url(/static/fonts/figtree-latin.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
-
-        :root {
-            color-scheme: light;
-            --ground: #e9ebfa; --surface: #ffffff; --raised: #f3f4fd; --ink: #14163a; --soft: #555a85; --line: #dfe2f5;
-            --field: #b9bee3; --accent: #2323c9; --on-accent: #ffffff; --link: #2323c9; --linkedin: #0a66c2;
-            --hero: #2323c9; --hero-soft: #cfd2ff; --hero-line: #5a5ae6; --bar: #ffb938; --bar-dim: #7f7ff0;
-            --mint-bg: #c9f5e4; --mint: #00583f; --violet-bg: #e6dcff; --violet: #4b1fa8; --orange-bg: #ffe0cc; --orange: #8a3300;
-            --amber-bg: #ffecb8; --amber: #6b4700; --red-bg: #ffd9dc; --red: #9c1026; --blue-bg: #d9e4ff; --blue: #1a3fae;
-            --lift: 0 10px 30px -12px rgba(35, 35, 120, .22);
-        }
-        [data-theme=dark] {
-            color-scheme: dark;
-            --ground: #0f1136; --surface: #1a1d4d; --raised: #24285f; --ink: #f1f2ff; --soft: #b0b5e2; --line: #2d3270;
-            --field: #4a50a0; --accent: #ffb938; --on-accent: #2b1c00; --link: #c3c8ff; --linkedin: #0a66c2;
-            --hero: #3434e0; --hero-soft: #d9dbff; --hero-line: #6a6af2; --bar: #ffb938; --bar-dim: #8a8af6;
-            --mint-bg: #0d4a42; --mint: #8df0cc; --violet-bg: #41308c; --violet: #dccfff; --orange-bg: #5c2f2a; --orange: #ffc4a3;
-            --amber-bg: #52401f; --amber: #ffd98a; --red-bg: #5a2140; --red: #ffb8c4; --blue-bg: #283f94; --blue: #cbd9ff;
-            --lift: 0 10px 30px -12px rgba(0, 0, 0, .5);
-        }
-
-        * { box-sizing: border-box; }
-        [hidden] { display: none !important; }
-        html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--field) transparent; }
-        body { margin: 0; background: var(--ground); color: var(--ink); font: 500 15px/1.45 Figtree, "Segoe UI", system-ui, sans-serif; }
-        button, input, select { font: inherit; color: inherit; }
-        button { cursor: pointer; }
-        a { color: var(--link); text-decoration: none; text-underline-offset: 3px; }
-        a:hover { text-decoration: underline; }
-        h1, h2 { font-family: Bricolage, Figtree, sans-serif; margin: 0; text-wrap: balance; }
-        ::selection { background: var(--bar); color: #2b1c00; }
-        :focus-visible { outline: 3px solid var(--bar); outline-offset: 2px; }
-        svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
         .page { max-width: 1320px; margin: 0 auto; padding: 20px 24px 64px; }
 
         /* ---- hero ---- */

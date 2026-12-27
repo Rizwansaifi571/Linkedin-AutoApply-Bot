@@ -5,713 +5,822 @@
   GitHub:  https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot
 
   Local control panel for the Auto Job Applier. Vanilla HTML/CSS/JS only, no
-  external libraries or network calls, works fully offline. It reads and writes
-  only user_config.json (via the API in app.py) and never edits the config/*.py
-  files.
+  external libraries, works fully offline. It reads and writes only
+  user_config.json (via the API in app.py) and never edits the config/*.py files.
+  The fields themselves come from config_schema.py.
 -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Auto Job Applier - Control Panel</title>
+    <title>Control panel - Auto Job Applier</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232323c9'/%3E%3Cpath d='M8 23v-6M14 23V12M20 23v-8M26 23V8' stroke='%23ffb938' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+    <script>
+        // Before first paint, so a saved theme never flashes the other one.
+        (function () {
+            var saved; try { saved = localStorage.getItem('theme'); } catch (e) {}
+            document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        })();
+    </script>
+    <link rel="stylesheet" href="/static/app.css">
     <style>
-        :root {
-            --bg: #f4f6f9;
-            --card: #ffffff;
-            --ink: #1f2733;
-            --muted: #6b7684;
-            --line: #dce1e8;
-            --brand: #2563eb;
-            --brand-dark: #1d4ed8;
-            --ok: #16a34a;
-            --warn: #b45309;
-            --danger: #dc2626;
-            --shadow: 0 1px 3px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.06);
-        }
-        * { box-sizing: border-box; }
-        html { -webkit-text-size-adjust: 100%; }
-        body {
-            margin: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background: var(--bg);
-            color: var(--ink);
-            line-height: 1.5;
-        }
-        header {
-            background: var(--card);
-            border-bottom: 1px solid var(--line);
-            padding: 20px 24px;
-        }
-        header h1 { margin: 0 0 4px; font-size: 20px; }
-        header p { margin: 0; color: var(--muted); font-size: 14px; }
-        .wrap { width: 100%; max-width: 900px; margin: 0 auto; padding: 0 16px; }
-        nav {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            background: var(--card);
-            border-bottom: 1px solid var(--line);
-            position: sticky;
-            top: 0;
-            z-index: 5;
-        }
-        nav button {
-            background: none;
-            border: none;
-            border-bottom: 3px solid transparent;
-            padding: 12px 16px;
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--muted);
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        nav button:hover { color: var(--ink); }
-        nav button.active { color: var(--brand); border-bottom-color: var(--brand); }
-        /* Top margin so the first setting isn't flush against the tab bar, and a
-           generous bottom gap so the fixed save bar never hides the last field.
-           Uses main.wrap (not just main) so it beats the .wrap padding rule. */
-        main.wrap { padding: 28px 16px 150px; }
-        .panel { display: none; }
-        .panel.active { display: block; }
-        .field {
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            padding: 14px 16px;
-            margin-bottom: 12px;
-            box-shadow: var(--shadow);
-        }
-        .field label { display: block; font-weight: 600; margin-bottom: 4px; font-size: 14px; }
-        .field .help { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
-        .field input[type=text],
-        .field input[type=password],
-        .field input[type=number],
-        .field select,
-        .field textarea {
-            width: 100%;
-            padding: 9px 11px;
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            font-size: 14px;
-            font-family: inherit;
-            background: #fff;
-            color: var(--ink);
-        }
-        .field textarea { min-height: 90px; resize: vertical; }
-        .field input:focus, .field select:focus, .field textarea:focus {
-            outline: none;
-            border-color: var(--brand);
-            box-shadow: 0 0 0 3px rgba(37,99,235,.15);
-        }
-        .checkline { display: flex; align-items: center; gap: 10px; }
-        .checkline input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--brand); }
-        .checkline label { margin: 0; }
-        /* Password field with a show/hide eye button. */
-        .pw-wrap { position: relative; }
-        .pw-wrap input { padding-right: 46px; }
-        .pw-eye {
-            position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
-            background: none; border: none; padding: 6px; margin: 0;
-            display: inline-flex; align-items: center; justify-content: center;
-            color: var(--muted); cursor: pointer; border-radius: 6px;
-        }
-        .pw-eye:hover { color: var(--ink); background: #eef1f6; }
-        .pw-eye svg { display: block; }
-        /* AI fields disabled while "Use AI" is off. */
-        .field.disabled { opacity: .5; }
-        .field.disabled input, .field.disabled select,
-        .field.disabled textarea, .field.disabled .pw-eye { cursor: not-allowed; }
-        /* Collapsible "Advanced options" section per tab. */
-        details.advanced { margin: 4px 0 12px; }
-        details.advanced > summary {
-            cursor: pointer; user-select: none; list-style: none;
-            font-weight: 600; font-size: 14px; color: var(--brand);
-            padding: 11px 14px; background: var(--card);
-            border: 1px solid var(--line); border-radius: 10px;
-            box-shadow: var(--shadow);
-        }
-        details.advanced > summary::-webkit-details-marker { display: none; }
-        details.advanced > summary::before { content: "\25B8\00a0\00a0"; }
-        details.advanced[open] > summary::before { content: "\25BE\00a0\00a0"; }
-        details.advanced > summary:hover { background: #f7f9fc; }
-        details.advanced > .adv-body { padding-top: 12px; }
-        .savebar {
-            position: fixed;
-            bottom: 0; left: 0; right: 0;
-            background: var(--card);
-            border-top: 1px solid var(--line);
-            padding: 12px 16px;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            justify-content: flex-end;
-            box-shadow: 0 -1px 3px rgba(16,24,40,.06);
-            z-index: 6;
-        }
-        .savebar .inner { width: 100%; max-width: 900px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
-        .savebar .msg { margin-right: auto; font-size: 14px; color: var(--muted); }
-        .savebar .msg.ok { color: var(--ok); }
-        .savebar .msg.err { color: var(--danger); }
-        button.btn {
-            background: var(--brand);
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            padding: 10px 18px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        button.btn:hover { background: var(--brand-dark); }
-        button.btn:disabled { background: #9db4e8; cursor: not-allowed; }
-        button.btn.secondary { background: #eef1f6; color: var(--ink); }
-        button.btn.secondary:hover { background: #e2e7ef; }
-        button.btn.danger { background: var(--danger); }
-        button.btn.danger:hover { background: #b91c1c; }
-        .note {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            color: #1e40af;
-            border-radius: 10px;
-            padding: 14px 16px;
-            font-size: 14px;
-            margin-bottom: 16px;
-        }
-        .runbox {
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            padding: 16px;
-            margin-bottom: 16px;
-            box-shadow: var(--shadow);
-        }
-        .status-line { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-weight: 600; }
-        .dot { width: 12px; height: 12px; border-radius: 50%; background: #cbd2dc; flex: none; }
-        .dot.on { background: var(--ok); box-shadow: 0 0 0 4px rgba(22,163,74,.15); }
-        .run-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
-        pre.log {
-            background: #0f172a;
-            color: #e2e8f0;
-            border-radius: 10px;
-            padding: 14px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 12.5px;
-            line-height: 1.5;
-            max-height: 340px;
-            overflow: auto;
-            white-space: pre-wrap;
-            word-break: break-word;
-            margin: 0;
-        }
-        h2.section-h { font-size: 16px; margin: 4px 0 14px; }
-        a.btn { display: inline-block; background: var(--brand); color: #fff; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; text-decoration: none; }
-        a.btn:hover { background: var(--brand-dark); }
-        .muted-small { color: var(--muted); font-size: 13px; }
+        html { scrollbar-gutter: stable; }
+        .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 32px; align-items: start; }
 
-        /* --- Responsive --- */
-        @media (max-width: 640px) {
-            header { padding: 16px 16px; }
-            header h1 { font-size: 18px; }
-            .wrap { padding: 0 12px; }
-            /* Tab bar scrolls sideways instead of wrapping into tall rows. */
-            nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-            nav button { padding: 11px 12px; font-size: 13px; }
-            main.wrap { padding: 22px 12px 184px; }
-            .savebar { padding: 10px 12px; }
-            .savebar .inner { flex-wrap: wrap; gap: 8px; }
-            .savebar .msg { flex-basis: 100%; margin: 0; }
-            .savebar .btn { flex: 1 1 auto; }
+        /* ---- side menu ---- */
+        .menu { position: sticky; top: 20px; height: calc(100vh - 40px); min-height: 480px; display: flex; flex-direction: column; background: var(--hero); color: #fff; border-radius: 28px; padding: 24px 14px 16px; }
+        .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; font-weight: 700; font-size: 16px; white-space: nowrap; }
+        .brand svg { width: 32px; height: 32px; flex: none; }
+        .links { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+        #nav { display: grid; gap: 4px; }
+        .menu a { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border-radius: 14px; color: #fff; font-weight: 600; white-space: nowrap; transition: background .18s; }
+        .menu a:hover { background: rgba(255, 255, 255, .15); text-decoration: none; }
+        .menu a[aria-current=page] { background: #fff; color: #2323c9; }
+        .menu a i { margin-left: auto; width: 10px; height: 10px; border-radius: 50%; }
+        .menu a i.changed { background: var(--bar); }
+        .menu a i.live { background: #2fd3a1; animation: beat 1.4s ease-in-out infinite; }
+        .menu a[aria-current=page] i.changed { background: #d97a00; }
+        @keyframes beat { 50% { opacity: .35; } }
+        .menu .foot { margin-top: auto; padding-top: 16px; }
+
+        /* ---- top row ---- */
+        .top { display: flex; gap: 10px; margin-bottom: 26px; }
+        .find { position: relative; flex: 1; }
+        .find > svg { position: absolute; left: 16px; top: 15px; color: var(--soft); pointer-events: none; }
+        .find input { width: 100%; height: 48px; border: 1.5px solid transparent; border-radius: 14px; padding: 0 16px 0 45px; background: var(--surface); font-weight: 500; }
+        .find input::placeholder { color: var(--soft); opacity: 1; }
+        .find input:hover { border-color: var(--field); }
+        .find input:focus { border-color: var(--accent); outline: 0; }
+        #found { position: absolute; z-index: 20; top: 56px; left: 0; right: 0; background: var(--surface); border-radius: 16px; box-shadow: var(--lift), 0 0 0 1px var(--line); padding: 6px; max-height: 380px; overflow: auto; }
+        #found button { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 11px; background: none; text-align: left; font-weight: 650; }
+        #found button:hover, #found button:focus-visible { background: var(--raised); outline-offset: -3px; }
+        #found small { display: block; color: var(--soft); font-size: 13px; font-weight: 500; }
+        #found p { margin: 0; padding: 12px; color: var(--soft); }
+        .square { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--surface); transition: background .18s; }
+        .square:hover { background: var(--raised); }
+
+        .banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; background: var(--amber-bg); color: var(--amber); border-radius: 16px; padding: 12px 16px; margin-bottom: 20px; font-weight: 650; }
+
+        /* ---- buttons ---- */
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 0 20px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; white-space: nowrap; transition: filter .18s, background .18s; }
+        .btn:hover { filter: brightness(1.12); text-decoration: none; }
+        .btn:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+        .btn.quiet { background: var(--raised); color: var(--ink); }
+        .btn.quiet:hover { background: var(--line); filter: none; }
+
+        /* ---- pages ---- */
+        .panel > header { margin: 0 4px 20px; }
+        h1 { font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
+        .panel > header p { margin: 7px 0 0; color: var(--soft); max-width: 65ch; font-size: 16px; }
+        .card { background: var(--surface); border-radius: 22px; padding: 24px 26px 26px; box-shadow: var(--lift); margin-bottom: 20px; }
+        .card h2 { font-size: 20px; font-weight: 750; letter-spacing: -.01em; }
+        .card h2 + p { margin: 3px 0 0; color: var(--soft); max-width: 65ch; }
+        .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; margin-top: 18px; }
+
+        /* ---- fields ---- */
+        .field { min-width: 0; border-radius: 12px; scroll-margin: 90px; display: flex; flex-direction: column; }
+        .field.wide { grid-column: 1 / -1; }
+        .field.flash { animation: flash 1.8s ease-out; }
+        @keyframes flash { 0%, 50% { box-shadow: 0 0 0 8px var(--amber-bg); background: var(--amber-bg); } }
+        .name { display: block; font-weight: 700; }
+        .changed > .name::after, .changed .row .name::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--bar); vertical-align: 1px; }
+        .field > .help { margin-bottom: auto; padding-bottom: 9px; }   /* keeps inputs in one row level */
+        .help { margin: 2px 0 9px; color: var(--soft); font-size: 14px; max-width: 72ch; }
+        .field.off { opacity: .5; }
+        .field.off * { cursor: not-allowed; }
+        .error { margin: 6px 0 0; color: var(--red); font-weight: 650; font-size: 14px; }
+        .box { width: 100%; min-height: 46px; padding: 10px 14px; border: 1.5px solid var(--field); border-radius: 13px; background: var(--raised); font-weight: 550; transition: border-color .18s; }
+        .box:hover { border-color: var(--soft); }
+        .box:focus, .tags:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -1px; }
+        .box[aria-invalid=true] { border-color: var(--red); }
+        textarea.box { min-height: 112px; resize: vertical; line-height: 1.5; }
+        select.box { appearance: none; padding-right: 40px; background-repeat: no-repeat; background-position: right 14px center; background-size: 14px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%238085c0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E"); }
+        select.box option { background: var(--surface); color: var(--ink); }
+        .secret { position: relative; }
+        .secret input { padding-right: 52px; }
+        .secret button { position: absolute; right: 3px; top: 3px; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 11px; background: none; color: var(--soft); }
+        .secret button:hover { color: var(--ink); background: var(--line); }
+
+        .row { display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; cursor: pointer; }
+        .row .help { margin-bottom: 0; }
+        .switch { appearance: none; flex: none; position: relative; width: 52px; height: 30px; margin: 2px 0 0; border-radius: 15px; background: var(--field); cursor: pointer; transition: background .2s; }
+        .switch::before { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s cubic-bezier(.16, 1, .3, 1); }
+        .switch:checked { background: #13996f; }
+        .switch:checked::before { transform: translateX(22px); }
+
+        .tags { display: flex; flex-wrap: wrap; gap: 7px; padding: 8px; min-height: 46px; border: 1.5px solid var(--field); border-radius: 13px; background: var(--raised); cursor: text; }
+        .tags span { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-height: 30px; padding: 2px 3px 2px 11px; border-radius: 9px; background: var(--blue-bg); color: var(--blue); font-weight: 650; font-size: 14px; overflow-wrap: anywhere; }
+        .tags span button { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 7px; background: none; }
+        .tags span button:hover { background: var(--red-bg); color: var(--red); }
+        .tags span svg { width: 13px; height: 13px; stroke-width: 2.6; }
+        .tags input { flex: 1 1 170px; min-width: 0; height: 30px; padding: 0 6px; border: 0; background: none; outline: 0; font-weight: 550; }
+        .tags input::placeholder { color: var(--soft); opacity: 1; font-weight: 500; }
+        .tags .all { height: 30px; padding: 0 11px; border: 0; border-radius: 9px; background: var(--line); font-weight: 650; font-size: 14px; }
+
+        .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+        .choices label { cursor: pointer; }
+        .choices input { position: absolute; opacity: 0; }
+        .choices span { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 15px; border: 1.5px solid var(--field); border-radius: 13px; background: var(--raised); font-weight: 650; transition: background .18s; }
+        .choices span svg { width: 15px; height: 15px; stroke-width: 3; display: none; }
+        .choices label:hover span { border-color: var(--soft); }
+        .choices input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+        .choices input:checked + span svg { display: block; }
+        .choices input:focus-visible + span { outline: 3px solid var(--bar); outline-offset: 2px; }
+
+        .insert { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0 0; }
+        .insert button { height: 32px; padding: 0 11px; border: 0; border-radius: 9px; background: var(--violet-bg); color: var(--violet); font-weight: 650; font-size: 14px; }
+        .insert button:hover { filter: brightness(1.06); }
+        .preview { margin-top: 12px; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 12px; }
+        .preview b { grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #ffc24a; color: #3d2a00; font-size: 14px; }
+        .preview p { margin: 0; padding: 11px 14px; border-radius: 4px 16px 16px 16px; background: var(--mint-bg); color: var(--mint); white-space: pre-line; overflow-wrap: anywhere; }
+        .preview small { color: var(--soft); font-size: 13px; }
+
+        details.more { background: var(--surface); border-radius: 22px; box-shadow: var(--lift); margin-bottom: 20px; }
+        details.more > summary { display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; padding: 20px 26px; border-radius: 22px; font: 750 18px/1.3 Bricolage, sans-serif; }
+        details.more > summary::-webkit-details-marker { display: none; }
+        details.more > summary small { font: 500 14px Figtree, sans-serif; color: var(--soft); }
+        details.more > summary svg { margin-left: auto; transition: transform .2s; }
+        details.more[open] > summary svg { transform: rotate(180deg); }
+        details.more > .fields { margin: 4px 26px 28px; }
+
+        /* ---- save bar ---- */
+        #savebar { position: sticky; bottom: 16px; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 20px; border-radius: 20px; background: #14163a; color: #fff; box-shadow: 0 16px 40px -12px rgba(10, 10, 50, .55); animation: rise .3s cubic-bezier(.16, 1, .3, 1); }
+        [data-theme=dark] #savebar { background: #f1f2ff; color: #14163a; }
+        #savebar span { margin-right: auto; font-weight: 650; }
+        #savebar .btn { background: #ffb938; color: #2b1c00; }
+        #savebar .btn.quiet { background: rgba(130, 135, 200, .28); color: inherit; }
+        @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+        #toast { position: fixed; z-index: 30; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; max-width: calc(100vw - 32px); padding: 13px 18px; border-radius: 14px; background: var(--mint-bg); color: var(--mint); font-weight: 650; box-shadow: var(--lift); }
+        #toast.bad { background: var(--red-bg); color: var(--red); }
+
+        /* ---- run ---- */
+        .status { border-radius: 28px; padding: 30px 32px; background: #ffb938; color: #2b1c00; transition: background .4s, color .4s; }
+        .status[data-state=running] { background: #2fd3a1; color: #00291f; }
+        .status[data-state=offline] { background: #ff7f5c; color: #330c02; }
+        .status h1 { font-size: 48px; line-height: 1.02; }
+        .status p { margin: 10px 0 0; font-size: 17px; font-weight: 600; max-width: 60ch; overflow-wrap: anywhere; }
+        .status-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+        .status-main > div { flex: 1 1 320px; min-width: 0; }
+        .go { min-height: 60px; padding: 0 30px; border: 0; border-radius: 18px; display: inline-flex; align-items: center; gap: 12px; background: #2323c9; color: #fff; font-size: 18px; font-weight: 750; transition: background .18s; }
+        .go:hover { background: #1717a0; }
+        .go.stop { background: #8d1023; } .go.stop:hover { background: #6d0a19; }
+        .go:disabled { opacity: .55; cursor: wait; }
+        .go svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+        .status :focus-visible { outline-color: #14163a; }
+        .run { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; margin-top: 20px; align-items: start; }
+        .tally { color: var(--soft); }
+        .feed { list-style: none; margin: 14px 0 0; padding: 0; max-height: 440px; overflow: auto; }
+        .feed li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 0; overflow-wrap: anywhere; }
+        .feed li > span { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; }
+        .feed svg { width: 16px; height: 16px; stroke-width: 2.4; }
+        .feed small { display: block; color: var(--soft); font-size: 13px; }
+        .mint { background: var(--mint-bg); color: var(--mint); } .blue { background: var(--blue-bg); color: var(--blue); }
+        .red { background: var(--red-bg); color: var(--red); } .amber { background: var(--amber-bg); color: var(--amber); } .violet { background: var(--violet-bg); color: var(--violet); }
+        .none { color: var(--soft); margin: 14px 0 0; }
+        pre { margin: 0 26px 26px; padding: 16px; max-height: 360px; overflow: auto; border-radius: 14px; background: #0f1136; color: #dfe2ff; font: 12.5px/1.55 ui-monospace, Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .checks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
+        .checks a, .checks li > div { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-weight: 600; color: var(--ink); }
+        .checks span { flex: none; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; }
+        .checks svg { width: 14px; height: 14px; stroke-width: 3; }
+        .run .card { padding: 22px; }
+        .card .big { color: var(--ink); font: 800 36px/1.1 Bricolage, sans-serif; letter-spacing: -.02em; margin: 10px 0 2px; }
+        .run .card .btn { width: 100%; margin-top: 16px; }
+
+        dialog { width: min(500px, calc(100vw - 28px)); border: 0; border-radius: 26px; padding: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(10, 10, 50, .6); }
+        dialog::backdrop { background: rgba(15, 17, 54, .6); }
+        dialog h2 { font-size: 26px; font-weight: 800; }
+        dialog dl { margin: 18px 0; display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; }
+        dialog dt { color: var(--soft); } dialog dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+        dialog .tip { margin: 0 0 22px; padding: 12px 15px; border-radius: 14px; background: var(--amber-bg); color: var(--amber); font-weight: 600; }
+        dialog div { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+
+        @media (max-width: 1100px) { .run { grid-template-columns: minmax(0, 1fr); } }
+        @media (max-width: 900px) {
+            .shell { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0 12px 24px; }
+            .menu { top: 0; z-index: 15; height: auto; min-height: 0; margin: 0 -12px; border-radius: 0 0 22px 22px; padding: 12px 12px 10px; }
+            .menu .brand { padding: 0 4px 10px; } .menu .brand svg { width: 28px; height: 28px; }
+            .links { flex-direction: row; gap: 4px; overflow-x: auto; }
+            #nav { display: flex; }
+            .menu .foot { margin: 0; padding: 0; }
+            .menu a { height: 44px; padding: 0 13px; gap: 8px; }
+            .top { margin-bottom: 18px; }
+            .field { scroll-margin: 130px; }
         }
+        @media (max-width: 640px) {
+            .fields { grid-template-columns: minmax(0, 1fr); }
+            .card { padding: 20px 18px; border-radius: 20px; }
+            details.more > summary { padding: 18px; } details.more > .fields { margin: 4px 18px 22px; } pre { margin: 0 14px 16px; }
+            h1 { font-size: 29px; } .status { padding: 24px 20px; border-radius: 24px; } .status h1 { font-size: 38px; }
+            .go { width: 100%; justify-content: center; }
+            .box, .tags input, .find input { font-size: 16px; }
+            .insert button { height: 40px; } .checks a { min-height: 44px; } .tags span { min-height: 36px; } .tags span button { width: 34px; height: 34px; }
+            #savebar { flex-wrap: wrap; padding: 14px; bottom: 10px; } #savebar span { flex-basis: 100%; } #savebar .btn { flex: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
     </style>
 </head>
 <body>
-    <header>
-        <div class="wrap">
-            <h1>Auto Job Applier - Control Panel</h1>
-            <p>Set up everything here, then open the Run tab to start. Nothing is uploaded - your details are saved only on this computer.</p>
-        </div>
-    </header>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="run" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+        <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></symbol>
+        <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.3-8.3M16 7l3 3"/></symbol>
+        <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c.8-4 4-6 8-6s7.2 2 8 6"/></symbol>
+        <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+        <symbol id="funnel" viewBox="0 0 24 24"><path d="M4 5h16l-6.3 7.5V19l-3.4-2v-4.5z"/></symbol>
+        <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.6-3.7 3.2-5.5 6.5-5.5s5.9 1.8 6.5 5.5M16 5.3a3.5 3.5 0 0 1 0 6.4M18.5 15c1.7.9 2.7 2.6 3 5"/></symbol>
+        <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
+        <symbol id="list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+        <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="eye-off" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM4 4l16 16"/></symbol>
+        <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+        <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></symbol>
+        <symbol id="check" viewBox="0 0 24 24"><path d="m5 13 4.5 4.5L19 7"/></symbol>
+        <symbol id="send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/></symbol>
+        <symbol id="alert" viewBox="0 0 24 24"><path d="M12 6v7M12 17.5h.01"/></symbol>
+        <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+        <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    </svg>
 
-    <nav id="tabs" class="wrap"></nav>
+    <div class="shell">
+        <aside class="menu">
+            <div class="brand">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ffb938"/><path d="M8.5 23v-5M14 23V12M19.5 23v-7M25 23V9" stroke="#2323c9" stroke-width="3.5" stroke-linecap="round"/></svg>
+                Auto Job Applier
+            </div>
+            <div class="links">
+                <nav id="nav" aria-label="Control panel"></nav>
+                <div class="foot"><a href="/history"><svg class="i" aria-hidden="true"><use href="#list"/></svg>Applied jobs</a></div>
+            </div>
+        </aside>
 
-    <main class="wrap">
-        <div id="panels"></div>
-    </main>
+        <main>
+            <div class="top">
+                <div class="find">
+                    <svg class="i" aria-hidden="true"><use href="#search"/></svg>
+                    <input type="search" id="find" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off">
+                    <div id="found" hidden></div>
+                </div>
+                <button class="square" id="theme" type="button"><svg class="i" aria-hidden="true"><use/></svg></button>
+            </div>
+            <div class="banner" id="update" role="status" hidden><span></span><button class="btn" type="button">Update now</button></div>
 
-    <div class="savebar" id="savebar">
-        <div class="inner">
-            <span class="msg" id="saveMsg">Make your changes across the tabs, then click Save.</span>
-            <button class="btn secondary" id="reloadBtn" type="button">Reload</button>
-            <button class="btn" id="saveBtn" type="button">Save</button>
-        </div>
+            <section class="panel" id="runPanel" hidden>
+                <div class="status" id="status" data-state="idle">
+                    <div class="status-main">
+                        <div role="status"><h1 id="statusTitle">One moment</h1><p id="statusText">Checking the bot…</p></div>
+                        <button class="go" id="go" type="button" disabled><svg aria-hidden="true"><use href="#run"/></svg><span>Start applying</span></button>
+                    </div>
+                </div>
+                <div class="run">
+                    <div>
+                        <div class="card">
+                            <h2 id="feedTitle">Activity</h2>
+                            <p class="tally" id="tally"></p>
+                            <ul class="feed" id="feed" tabindex="0" aria-label="Activity"></ul>
+                            <p class="none" id="feedEmpty">Nothing yet. Each job appears here as the bot works on it.</p>
+                        </div>
+                        <details class="more"><summary>Full log <small>for troubleshooting</small><svg class="i" aria-hidden="true"><use href="#down"/></svg></summary><pre id="log" tabindex="0"></pre></details>
+                    </div>
+                    <div>
+                        <div class="card"><h2>Before you start</h2><ul class="checks" id="checks"></ul></div>
+                        <div class="card"><h2>Applied jobs</h2><p class="big" id="total">…</p><p class="tally" id="totalText" style="margin:0"></p><a class="btn" href="/history">See all jobs</a></div>
+                    </div>
+                </div>
+            </section>
+            <div id="panels"></div>
+            <div id="savebar" hidden><span id="saveText" role="status"></span><button class="btn quiet" id="discard" type="button">Discard</button><button class="btn" id="save" type="button">Save changes</button></div>
+        </main>
     </div>
 
+    <div id="toast" role="alert" hidden></div>
+    <dialog id="confirm" aria-labelledby="confirmTitle">
+        <h2 id="confirmTitle">Start applying?</h2>
+        <dl id="plan"></dl>
+        <p class="tip" id="planTip"></p>
+        <div><button class="btn quiet" id="cancelStart" type="button">Not yet</button><button class="btn" id="confirmStart" type="button">Start applying</button></div>
+    </dialog>
+
     <script>
-        // ---- icons ----
-        var EYE_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
-        var EYE_OFF_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+        (function () {
+            'use strict';
 
-        // ---- state ----
-        var SCHEMA = [];
-        var CONFIG = {};        // {config_module: {key: value}}
-        var BASELINE = {};      // JSON snapshot for change detection
-        var MODEL_FIELDS = [];  // [{datalistId, models}] for provider-aware model lists
-        var activeTab = null;
-        var logOffset = 0;
-        var pollTimer = null;
+            // How config_schema.py sections are presented. A field missing here still shows up:
+            // in "Advanced options" when the schema marks it advanced, otherwise in "Other".
+            var PAGES = {
+                'Account': { icon: 'key', intro: 'How the bot signs in, and whether AI helps answer questions.', groups: [
+                    ['LinkedIn sign-in', 'Optional. You can also sign in yourself in the browser window the bot opens.', ['username', 'password']],
+                    ['AI help', '', ['use_AI', 'ai_provider', 'llm_model', 'llm_api_key']]] },
+                'Profile': { icon: 'person', intro: 'What the bot fills in for you on application forms.', groups: [
+                    ['About you', '', ['first_name', 'middle_name', 'last_name', 'phone_number', 'current_city', 'linkedIn', 'website']],
+                    ['Experience and pay', '', ['years_of_experience', 'notice_period', 'current_ctc', 'desired_salary', 'default_resume_path']],
+                    ['Right to work', '', ['require_visa', 'us_citizenship']]] },
+                'Search': { icon: 'search', intro: 'Which jobs the bot looks for on LinkedIn.', groups: [
+                    ['What to look for', '', ['search_terms', 'job_description']],
+                    ['Where and when', '', ['search_location', 'date_posted', 'on_site']],
+                    ['Kind of job', '', ['experience_level', 'job_type', 'current_experience', 'easy_apply_only']],
+                    ['Extra LinkedIn filters', '', ['linkedin_filter_query']]] },
+                'Filters': { icon: 'funnel', intro: 'Which of the jobs it finds should be skipped.', groups: [
+                    ['Words to watch for', '', ['bad_words', 'about_company_bad_words', 'about_company_good_words']],
+                    ['Visa sponsorship', '', ['skip_non_sponsoring_jobs', 'skip_jobs_without_sponsorship', 'sponsorship_offered_phrases', 'sponsorship_unavailable_phrases']]] },
+                'Networking': { icon: 'people', intro: 'Reach the hiring team right after you apply.', groups: [
+                    ['Connection requests', '', ['connect_hr', 'connect_request_message', 'connect_without_note', 'max_connect_requests_per_day']],
+                    ['People you already know', '', ['hr_direct_message']]] },
+                'Run settings': { icon: 'sliders', intro: 'How the bot behaves while it works.', groups: [
+                    ['While running', '', ['run_non_stop', 'run_in_background']],
+                    ['Difficult questions', '', ['fallback_yes_and_1', 'pause_at_failed_question', 'pause_before_submit']]] }
+            };
+            // The only values LinkedIn accepts for these (see modules/validator.py).
+            var CHOICES = {
+                experience_level: ['Internship', 'Entry level', 'Associate', 'Mid-Senior level', 'Director', 'Executive'],
+                job_type: ['Full-time', 'Part-time', 'Contract', 'Temporary', 'Volunteer', 'Internship', 'Other'],
+                on_site: ['On-site', 'Remote', 'Hybrid']
+            };
+            var WIDE = ['default_resume_path', 'linkedin_filter_query', 'llm_api_url'];
+            var MESSAGES = { connect_request_message: 200, hr_direct_message: 0 };     // character limit, 0 = none
+            var TAGS_SHOWN = 14;
 
-        // ---- helpers ----
-        function el(tag, attrs, children) {
-            var node = document.createElement(tag);
-            if (attrs) {
-                for (var k in attrs) {
-                    if (k === 'text') { node.textContent = attrs[k]; }
-                    else if (k === 'html') { node.innerHTML = attrs[k]; }
-                    else { node.setAttribute(k, attrs[k]); }
+            var $ = function (id) { return document.getElementById(id); };
+            var SCHEMA = [], CONFIG = {}, FIELDS = {}, page = null;
+
+            // ---- helpers ----
+            function el(tag, className, text) {
+                var node = document.createElement(tag);
+                if (className) node.className = className;
+                if (text !== undefined) node.textContent = text;
+                return node;
+            }
+            function icon(name) {
+                var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+                svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true');
+                use.setAttribute('href', '#' + name); svg.appendChild(use);
+                return svg;
+            }
+            function button(className, text, onClick) {
+                var b = el('button', className, text); b.type = 'button'; b.addEventListener('click', onClick);
+                return b;
+            }
+            function slug(name) { return name.toLowerCase().replace(/\s+/g, '-'); }
+            function text(value) { return value === null || value === undefined ? '' : String(value); }
+            function plural(n, word) { return n.toLocaleString('en-US') + ' ' + word + (n === 1 ? '' : 's'); }
+            function getJson(url, options) {
+                return fetch(url, options).then(function (r) { return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; }); });
+            }
+            function toast(message, bad) {
+                var box = $('toast'); box.textContent = ''; box.className = bad ? 'bad' : '';
+                box.appendChild(icon(bad ? 'alert' : 'check')); box.appendChild(document.createTextNode(message));
+                box.hidden = false; clearTimeout(toast.timer);
+                toast.timer = setTimeout(function () { box.hidden = true; }, bad ? 9000 : 3500);
+            }
+            function saved(module, key) { return (CONFIG[module] || {})[key]; }
+            function now(key) { return FIELDS[key] ? FIELDS[key].read() : undefined; }
+
+            // ---- controls: each returns { node, read } ----
+            function changedEvent(node) { node.dispatchEvent(new Event('input', { bubbles: true })); }
+
+            function inputControl(field, value, id) {
+                var input = el('input', 'box'); input.id = id;
+                input.type = field.type === 'number' ? 'number' : 'text';
+                if (field.type === 'number') { input.step = 'any'; input.inputMode = 'decimal'; }
+                input.value = text(value);
+                return { node: input, read: function () {
+                    if (field.type !== 'number') return input.value;
+                    return input.value.trim() === '' || isNaN(Number(input.value)) ? undefined : Number(input.value);
+                } };
+            }
+            function secretControl(field, value, id) {
+                var box = el('div', 'secret'), input = el('input', 'box'), eye = button('', '', function () {
+                    var hide = input.type === 'text'; input.type = hide ? 'password' : 'text'; show(hide);
+                });
+                function show(hidden) {
+                    eye.textContent = ''; eye.appendChild(icon(hidden ? 'eye' : 'eye-off'));
+                    eye.setAttribute('aria-label', (hidden ? 'Show ' : 'Hide ') + field.label);
                 }
+                input.id = id; input.type = 'password'; input.autocomplete = 'off'; input.value = text(value); show(true);
+                box.appendChild(input); box.appendChild(eye);
+                return { node: box, read: function () { return input.value; } };
             }
-            (children || []).forEach(function (c) { if (c) node.appendChild(c); });
-            return node;
-        }
-
-        function fieldId(field) { return 'f__' + field.config_module + '__' + field.key; }
-        function datalistId(field) { return 'dl__' + field.config_module + '__' + field.key; }
-
-        function currentValue(cm, key) {
-            if (CONFIG[cm] && Object.prototype.hasOwnProperty.call(CONFIG[cm], key)) {
-                return CONFIG[cm][key];
+            function modelControl(field, value, id) {
+                var box = el('div'), control = inputControl(field, value, id), list = el('datalist');
+                list.id = id + '_models'; control.node.setAttribute('list', list.id); control.node.autocomplete = 'off';
+                box.appendChild(control.node); box.appendChild(list);
+                return { node: box, read: control.read, refresh: function () {
+                    list.textContent = '';
+                    (field.models_by_provider[now('ai_provider')] || []).forEach(function (name) { list.appendChild(el('option')).value = name; });
+                } };
             }
-            return '';
-        }
+            function selectControl(field, value, id) {
+                var select = el('select', 'box'), options = (field.options || []).slice(); select.id = id;
+                if (options.map(String).indexOf(text(value)) < 0) options.unshift(text(value));   // never silently replace a hand-edited value
+                options.forEach(function (o) {
+                    var option = select.appendChild(el('option', '', o === '' ? 'Not set' : o)); option.value = o;
+                });
+                select.value = text(value);
+                return { node: select, read: function () { return select.value; } };
+            }
+            function choiceControl(field, value) {
+                var box = el('div', 'choices'), have = Array.isArray(value) ? value : [], all = CHOICES[field.key].concat(have.filter(function (v) { return CHOICES[field.key].indexOf(v) < 0; }));
+                box.setAttribute('role', 'group');
+                all.forEach(function (name) {
+                    var label = box.appendChild(el('label')), input = label.appendChild(el('input')), face = label.appendChild(el('span'));
+                    input.type = 'checkbox'; input.value = name; input.checked = have.indexOf(name) >= 0;
+                    face.appendChild(icon('check')); face.appendChild(document.createTextNode(name));
+                });
+                return { node: box, read: function () { return Array.from(box.querySelectorAll('input:checked')).map(function (i) { return i.value; }); } };
+            }
+            function tagControl(field, value, id) {
+                var items = (Array.isArray(value) ? value : text(value).split(',')).map(function (v) { return String(v).trim(); }).filter(Boolean);
+                var box = el('div', 'tags'), input = el('input'), open = false;
+                input.id = id; input.autocomplete = 'off';
+                function draw() {
+                    Array.from(box.children).forEach(function (c) { if (c !== input) c.remove(); });
+                    items.slice(0, open ? items.length : TAGS_SHOWN).forEach(function (item) {
+                        var tag = el('span', '', item), remove = button('', '', function () {
+                            items.splice(items.indexOf(item), 1); draw(); input.focus(); changedEvent(box);
+                        });
+                        remove.setAttribute('aria-label', 'Remove ' + item); remove.appendChild(icon('x')); tag.appendChild(remove);
+                        box.insertBefore(tag, input);
+                    });
+                    if (items.length > TAGS_SHOWN) box.insertBefore(button('all', open ? 'Show fewer' : 'Show ' + (items.length - TAGS_SHOWN) + ' more', function () { open = !open; draw(); }), input);
+                    input.placeholder = items.length ? 'Add another' : 'Type and press Enter';
+                }
+                function add(words) {
+                    var before = items.length;
+                    words.split(/[,\n]/).map(function (w) { return w.trim(); }).forEach(function (w) { if (w && items.indexOf(w) < 0) items.push(w); });
+                    input.value = '';
+                    if (items.length !== before) { if (items.length > TAGS_SHOWN) open = true; draw(); changedEvent(box); }
+                }
+                input.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(input.value); }
+                    else if (e.key === 'Backspace' && !input.value && items.length) { items.pop(); draw(); changedEvent(box); }
+                });
+                input.addEventListener('paste', function (e) {
+                    var pasted = e.clipboardData.getData('text');
+                    if (/[,\n]/.test(pasted)) { e.preventDefault(); add(input.value + pasted); }
+                });
+                input.addEventListener('blur', function () { if (input.value.trim()) add(input.value); });
+                box.addEventListener('click', function (e) { if (e.target === box) input.focus(); });
+                box.appendChild(input); draw();
+                // Text still being typed counts too, so Ctrl+S never drops the last word.
+                return { node: box, read: function () {
+                    var typing = input.value.trim();
+                    return typing && items.indexOf(typing) < 0 ? items.concat(typing) : items.slice();
+                } };
+            }
+            function messageControl(field, value, id) {
+                var limit = MESSAGES[field.key], box = el('div'), area = el('textarea', 'box'), insert = el('div', 'insert'), preview = el('div', 'preview');
+                area.id = id; area.value = text(value);
+                [['first_name', 'First name'], ['job_title', 'Job title'], ['company', 'Company'], ['my_name', 'My name']].forEach(function (part) {
+                    insert.appendChild(button('', '+ ' + part[1], function () {
+                        area.setRangeText('{' + part[0] + '}', area.selectionStart, area.selectionEnd, 'end');
+                        area.focus(); changedEvent(area);
+                    }));
+                });
+                var bubble = el('p'), note = el('small'), face = el('b', '', 'PS'); face.setAttribute('aria-hidden', 'true');
+                preview.appendChild(face); preview.appendChild(bubble); preview.appendChild(note);
+                function draw() {
+                    var me = [now('first_name'), now('last_name')].filter(Boolean).join(' ') || 'Your name';
+                    var example = { first_name: 'Priya', job_title: 'Data Analyst', company: 'Acme', my_name: me };
+                    var filled = area.value.replace(/\{(\w+)\}/g, function (all, key) { return example[key] || all; }).trim();
+                    bubble.textContent = filled || (limit ? 'No note. The request is sent on its own.' : 'No message is sent.');
+                    note.textContent = 'Example for Priya Sharma, Data Analyst at Acme.' + (limit ? ' ' + filled.length + ' of ' + limit + ' characters' + (filled.length > limit ? ', so the end will be cut.' : '.') : '');
+                }
+                area.addEventListener('input', draw);
+                box.appendChild(area); box.appendChild(insert); box.appendChild(preview);
+                return { node: box, read: function () { return area.value; }, refresh: draw };
+            }
+            function areaControl(field, value, id) {
+                var area = el('textarea', 'box'); area.id = id; area.value = text(value);
+                return { node: area, read: function () { return area.value; } };
+            }
 
-        function asText(value) {
-            return (value === null || value === undefined) ? '' : String(value);
-        }
-
-        // ---- rendering ----
-        function makePasswordControl(id, value) {
-            var wrap = el('div', { class: 'pw-wrap' });
-            var input = el('input', { type: 'password', id: id });
-            input.value = value;
-            var btn = el('button', { type: 'button', class: 'pw-eye', 'aria-label': 'Show password', html: EYE_SVG });
-            btn.addEventListener('click', function () {
-                if (input.disabled) return;
-                if (input.type === 'password') {
-                    input.type = 'text'; btn.innerHTML = EYE_OFF_SVG; btn.setAttribute('aria-label', 'Hide password');
+            // ---- settings pages ----
+            function buildField(field) {
+                var value = saved(field.config_module, field.key), id = 'f_' + field.key, control;
+                var box = el('div', 'field'), help = el('p', 'help', field.help); help.id = id + '_help';
+                if (field.type === 'bool') {
+                    box.classList.add('wide');
+                    var row = box.appendChild(el('label', 'row')), words = row.appendChild(el('span')), input = el('input', 'switch');
+                    words.appendChild(el('span', 'name', field.label)); help = el('span', 'help', field.help); help.id = id + '_help'; help.style.display = 'block'; words.appendChild(help);
+                    input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.id = id; input.checked = value === true;
+                    input.setAttribute('aria-label', field.label);
+                    row.appendChild(input);
+                    control = { node: input, read: function () { return input.checked; } };
                 } else {
-                    input.type = 'password'; btn.innerHTML = EYE_SVG; btn.setAttribute('aria-label', 'Show password');
+                    var make = MESSAGES[field.key] !== undefined ? messageControl : CHOICES[field.key] ? choiceControl
+                        : { list: tagControl, textarea: areaControl, select: selectControl, password: secretControl }[field.type] || (field.models_by_provider ? modelControl : inputControl);
+                    control = make(field, value, id);
+                    if (field.type === 'list' || field.type === 'textarea' || WIDE.indexOf(field.key) >= 0) box.classList.add('wide');
+                    var name = box.appendChild(el(make === choiceControl ? 'span' : 'label', 'name', field.label));
+                    if (make === choiceControl) control.node.setAttribute('aria-label', field.label); else name.htmlFor = id;
+                    box.appendChild(help); box.appendChild(control.node);
                 }
-            });
-            wrap.appendChild(input);
-            wrap.appendChild(btn);
-            return wrap;
-        }
-
-        function makeModelControl(field, value) {
-            var wrap = el('div', {});
-            var input = el('input', { type: 'text', id: fieldId(field), list: datalistId(field), autocomplete: 'off' });
-            input.value = value;
-            var dl = el('datalist', { id: datalistId(field) });
-            wrap.appendChild(input);
-            wrap.appendChild(dl);
-            MODEL_FIELDS.push({ datalistId: datalistId(field), models: field.models_by_provider || {} });
-            return wrap;
-        }
-
-        function renderControl(field) {
-            var value = currentValue(field.config_module, field.key);
-            var id = fieldId(field);
-            if (field.type === 'bool') {
-                var cb = el('input', { type: 'checkbox', id: id });
-                if (value === true) cb.checked = true;
-                return cb;
+                var main = box.querySelector('#' + id) || control.node; main.setAttribute('aria-describedby', help.id);
+                FIELDS[field.key] = { field: field, box: box, main: main, read: control.read, refresh: control.refresh };
+                return box;
             }
-            if (field.type === 'textarea') {
-                var ta = el('textarea', { id: id });
-                ta.value = asText(value);
-                return ta;
-            }
-            if (field.type === 'select') {
-                var sel = el('select', { id: id });
-                (field.options || []).forEach(function (opt) {
-                    var o = el('option', { value: opt, text: opt === '' ? '(leave unanswered)' : opt });
-                    if (String(value) === String(opt)) o.selected = true;
-                    sel.appendChild(o);
-                });
-                return sel;
-            }
-            if (field.type === 'list') {
-                var li = el('input', { type: 'text', id: id });
-                li.value = Array.isArray(value) ? value.join(', ') : asText(value);
-                return li;
-            }
-            if (field.type === 'number') {
-                var nu = el('input', { type: 'number', id: id, step: 'any' });
-                nu.value = asText(value);
-                return nu;
-            }
-            if (field.type === 'password') {
-                return makePasswordControl(id, asText(value));
-            }
-            if (field.models_by_provider) {
-                return makeModelControl(field, asText(value));
-            }
-            var t = el('input', { type: 'text', id: id });
-            t.value = asText(value);
-            return t;
-        }
-
-        function renderField(field) {
-            var control = renderControl(field);
-            var box = el('div', { class: 'field' });
-            box.dataset.cm = field.config_module;
-            box.dataset.key = field.key;
-            if (field.ai) box.dataset.ai = '1';
-            if (field.type === 'bool') {
-                var line = el('div', { class: 'checkline' });
-                line.appendChild(control);
-                line.appendChild(el('label', { for: fieldId(field), text: field.label }));
-                box.appendChild(line);
-                if (field.help) box.appendChild(el('p', { class: 'help', text: field.help }));
-            } else {
-                box.appendChild(el('label', { for: fieldId(field), text: field.label }));
-                if (field.help) box.appendChild(el('p', { class: 'help', text: field.help }));
-                box.appendChild(control);
-            }
-            return box;
-        }
-
-        function buildTabs() {
-            var tabs = document.getElementById('tabs');
-            var panels = document.getElementById('panels');
-            tabs.innerHTML = '';
-            panels.innerHTML = '';
-            MODEL_FIELDS = [];
-
-            SCHEMA.forEach(function (section) {
-                var btn = el('button', { type: 'button', text: section.section });
-                btn.addEventListener('click', function () { showTab(section.section); });
-                btn.dataset.tab = section.section;
-                tabs.appendChild(btn);
-
-                var panel = el('div', { class: 'panel' });
-                panel.dataset.tab = section.section;
-
-                var common = section.fields.filter(function (f) { return !f.advanced; });
-                var advanced = section.fields.filter(function (f) { return f.advanced; });
-
-                common.forEach(function (field) { panel.appendChild(renderField(field)); });
-
-                if (advanced.length) {
-                    var det = el('details', { class: 'advanced' });
-                    det.appendChild(el('summary', { text: 'Advanced options' }));
-                    var body = el('div', { class: 'adv-body' });
-                    advanced.forEach(function (field) { body.appendChild(renderField(field)); });
-                    det.appendChild(body);
-                    panel.appendChild(det);
-                }
-
-                panels.appendChild(panel);
-            });
-
-            // Extra "Run" tab (not part of the config schema).
-            var runBtn = el('button', { type: 'button', text: 'Run' });
-            runBtn.dataset.tab = 'Run';
-            runBtn.addEventListener('click', function () { showTab('Run'); });
-            tabs.appendChild(runBtn);
-            panels.appendChild(buildRunPanel());
-
-            wireAi();
-            updateModelLists();
-            applyAiState();
-
-            showTab(SCHEMA.length ? SCHEMA[0].section : 'Run');
-        }
-
-        function showTab(name) {
-            activeTab = name;
-            document.querySelectorAll('#tabs button').forEach(function (b) {
-                b.classList.toggle('active', b.dataset.tab === name);
-            });
-            document.querySelectorAll('#panels .panel').forEach(function (p) {
-                p.classList.toggle('active', p.dataset.tab === name);
-            });
-            var isRun = (name === 'Run');
-            document.getElementById('savebar').style.display = isRun ? 'none' : 'flex';
-            if (isRun) { refreshStatus(); refreshLogs(); loadAppliedJobs(); }
-        }
-
-        // ---- AI master switch + model lists ----
-        function useAiEnabled() {
-            var cb = document.getElementById('f__secrets__use_AI');
-            return cb ? cb.checked : false;
-        }
-
-        function applyAiState() {
-            var enabled = useAiEnabled();
-            document.querySelectorAll('.field[data-ai="1"]').forEach(function (box) {
-                box.classList.toggle('disabled', !enabled);
-                box.querySelectorAll('input, select, textarea, button').forEach(function (ctrl) {
-                    ctrl.disabled = !enabled;
-                });
-            });
-        }
-
-        function currentProvider() {
-            var sel = document.getElementById('f__secrets__ai_provider');
-            return sel ? sel.value : 'openai';
-        }
-
-        function updateModelLists() {
-            var prov = currentProvider();
-            MODEL_FIELDS.forEach(function (m) {
-                var dl = document.getElementById(m.datalistId);
-                if (!dl) return;
-                dl.innerHTML = '';
-                var list = (m.models && m.models[prov]) || [];
-                list.forEach(function (name) { dl.appendChild(el('option', { value: name })); });
-            });
-        }
-
-        function wireAi() {
-            var cb = document.getElementById('f__secrets__use_AI');
-            if (cb) cb.addEventListener('change', applyAiState);
-            var prov = document.getElementById('f__secrets__ai_provider');
-            if (prov) prov.addEventListener('change', updateModelLists);
-        }
-
-        // ---- Run tab ----
-        function buildRunPanel() {
-            var panel = el('div', { class: 'panel' });
-            panel.dataset.tab = 'Run';
-
-            panel.appendChild(el('div', { class: 'note', html:
-                'This runs on <strong>your computer</strong> using <strong>your own LinkedIn account</strong>. ' +
-                'When you press Start, a browser window will open - keep it in the foreground and let it work. ' +
-                'You can watch progress in the log below and stop at any time.' }));
-
-            var runbox = el('div', { class: 'runbox' });
-            var statusLine = el('div', { class: 'status-line' });
-            statusLine.appendChild(el('span', { class: 'dot', id: 'statusDot' }));
-            statusLine.appendChild(el('span', { id: 'statusText', text: 'Checking status...' }));
-            runbox.appendChild(statusLine);
-
-            var actions = el('div', { class: 'run-actions' });
-            var startBtn = el('button', { class: 'btn', id: 'startBtn', type: 'button', text: 'Start' });
-            var stopBtn = el('button', { class: 'btn danger', id: 'stopBtn', type: 'button', text: 'Stop' });
-            startBtn.addEventListener('click', startBot);
-            stopBtn.addEventListener('click', stopBot);
-            actions.appendChild(startBtn);
-            actions.appendChild(stopBtn);
-            runbox.appendChild(actions);
-            runbox.appendChild(el('p', { class: 'muted-small',
-                text: 'Tip: save your settings on the other tabs before starting.' }));
-            panel.appendChild(runbox);
-
-            panel.appendChild(el('h2', { class: 'section-h', text: 'Activity log' }));
-            panel.appendChild(el('pre', { class: 'log', id: 'logPane', text: 'No activity yet.' }));
-
-            var jobsBox = el('div', { class: 'runbox', style: 'margin-top:16px' });
-            jobsBox.appendChild(el('h2', { class: 'section-h', text: 'Applied jobs' }));
-            jobsBox.appendChild(el('p', { id: 'jobsSummary', text: 'Loading...' }));
-            jobsBox.appendChild(el('a', { class: 'btn', href: '/history', text: 'Open applied jobs and contacts' }));
-            panel.appendChild(jobsBox);
-
-            return panel;
-        }
-
-        function setRunningUI(running, pid) {
-            var dot = document.getElementById('statusDot');
-            var text = document.getElementById('statusText');
-            var startBtn = document.getElementById('startBtn');
-            var stopBtn = document.getElementById('stopBtn');
-            if (!dot) return;
-            if (running) {
-                dot.classList.add('on');
-                text.textContent = 'Running' + (pid ? ' (process ' + pid + ')' : '') + '...';
-                if (startBtn) startBtn.disabled = true;
-                if (stopBtn) stopBtn.disabled = false;
-            } else {
-                dot.classList.remove('on');
-                text.textContent = 'Not running';
-                if (startBtn) startBtn.disabled = false;
-                if (stopBtn) stopBtn.disabled = true;
-            }
-        }
-
-        function refreshStatus() {
-            fetch('/api/status').then(function (r) { return r.json(); })
-                .then(function (s) { setRunningUI(s.running, s.pid); })
-                .catch(function () {});
-        }
-
-        function refreshLogs() {
-            fetch('/api/logs?offset=' + logOffset).then(function (r) { return r.json(); })
-                .then(function (data) {
-                    if (typeof data.next_offset === 'number' && data.next_offset < logOffset) {
-                        // Log was truncated; reset the pane.
-                        logOffset = 0;
-                        document.getElementById('logPane').textContent = '';
+            function buildPages() {
+                var panels = $('panels'); panels.textContent = ''; FIELDS = {};
+                SCHEMA.forEach(function (section) {
+                    var look = PAGES[section.section] || { intro: '', groups: [] }, placed = {}, byKey = {};
+                    var panel = panels.appendChild(el('section', 'panel')), head = panel.appendChild(el('header'));
+                    panel.id = 'page-' + slug(section.section); panel.hidden = true;
+                    head.appendChild(el('h1', '', section.section)); head.appendChild(el('p', '', look.intro));
+                    section.fields.forEach(function (f) { byKey[f.key] = f; });
+                    function card(title, intro, fields) {
+                        if (!fields.length) return;
+                        var box = panel.appendChild(el('div', 'card')), grid;
+                        box.appendChild(el('h2', '', title)); if (intro) box.appendChild(el('p', '', intro));
+                        grid = box.appendChild(el('div', 'fields'));
+                        fields.forEach(function (f) { placed[f.key] = 1; grid.appendChild(buildField(f)); });
                     }
-                    if (data.content) {
-                        var pane = document.getElementById('logPane');
-                        if (pane.textContent === 'No activity yet.') pane.textContent = '';
-                        var atBottom = pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 20;
-                        pane.textContent += data.content;
-                        if (atBottom) pane.scrollTop = pane.scrollHeight;
-                    }
-                    if (typeof data.next_offset === 'number') logOffset = data.next_offset;
-                })
-                .catch(function () {});
-        }
-
-        function startBot() {
-            var msgOk = confirm('Start applying now?\n\nA browser window will open and use your LinkedIn account. Keep it in the foreground.');
-            if (!msgOk) return;
-            var pane = document.getElementById('logPane');
-            pane.textContent = '';
-            logOffset = 0;
-            fetch('/api/run', { method: 'POST' }).then(function (r) { return r.json(); })
-                .then(function (s) { setRunningUI(s.running, s.pid); refreshLogs(); })
-                .catch(function () {});
-        }
-
-        function stopBot() {
-            fetch('/api/stop', { method: 'POST' }).then(function (r) { return r.json(); })
-                .then(function (s) { setRunningUI(s.running, s.pid); })
-                .catch(function () {});
-        }
-
-        function pollLoop() {
-            if (activeTab === 'Run') { refreshStatus(); refreshLogs(); }
-            pollTimer = setTimeout(pollLoop, 1500);
-        }
-
-        // ---- applied jobs summary (the full list is the /history page) ----
-        function loadAppliedJobs() {
-            var line = document.getElementById('jobsSummary');
-            fetch('/applied-jobs').then(function (r) {
-                if (r.status === 404) return [];
-                if (!r.ok) throw new Error(r.status);
-                return r.json();
-            }).then(function (jobs) {
-                var withPeople = jobs.filter(function (job) { return job.People.length; }).length;
-                line.textContent = jobs.length
-                    ? jobs.length + (jobs.length === 1 ? ' job' : ' jobs') + ' so far, ' + withPeople + ' with a hiring contact.'
-                    : 'No applications yet. They will appear here after your first run.';
-            }).catch(function () { line.textContent = 'Could not load the applied jobs.'; });
-        }
-
-        // ---- save / load config ----
-        function readControlValue(field) {
-            var node = document.getElementById(fieldId(field));
-            if (!node) return undefined;
-            if (field.type === 'bool') return node.checked;
-            if (field.type === 'list') {
-                return node.value.split(',').map(function (s) { return s.trim(); })
-                    .filter(function (s) { return s !== ''; });
-            }
-            if (field.type === 'number') {
-                var t = node.value.trim();
-                if (t === '') return undefined; // leave unchanged, avoid server error
-                var n = Number(t);
-                return isNaN(n) ? undefined : n;
-            }
-            return node.value;
-        }
-
-        function baselineValue(cm, key) {
-            if (BASELINE[cm] && Object.prototype.hasOwnProperty.call(BASELINE[cm], key)) {
-                return BASELINE[cm][key];
-            }
-            return undefined;
-        }
-
-        function saveConfig() {
-            var payload = {};
-            var changed = 0;
-            SCHEMA.forEach(function (section) {
-                section.fields.forEach(function (field) {
-                    var current = readControlValue(field);
-                    if (current === undefined) return;
-                    var base = baselineValue(field.config_module, field.key);
-                    if (JSON.stringify(current) !== JSON.stringify(base)) {
-                        if (!payload[field.config_module]) payload[field.config_module] = {};
-                        payload[field.config_module][field.key] = current;
-                        changed++;
+                    look.groups.forEach(function (g) { card(g[0], g[1], g[2].map(function (k) { return byKey[k]; }).filter(Boolean)); });
+                    card('Other', '', section.fields.filter(function (f) { return !placed[f.key] && !f.advanced; }));
+                    var rest = section.fields.filter(function (f) { return !placed[f.key]; });
+                    if (rest.length) {
+                        var more = panel.appendChild(el('details', 'more')), summary = more.appendChild(el('summary', '', 'Advanced options'));
+                        summary.appendChild(el('small', '', plural(rest.length, 'setting'))); summary.appendChild(icon('down'));
+                        var grid = more.appendChild(el('div', 'fields'));
+                        rest.forEach(function (f) { grid.appendChild(buildField(f)); });
                     }
                 });
-            });
-
-            var msg = document.getElementById('saveMsg');
-            if (changed === 0) {
-                msg.className = 'msg';
-                msg.textContent = 'Nothing to save - no changes yet.';
-                return;
+                Object.keys(FIELDS).forEach(function (k) { FIELDS[k].start = JSON.stringify(FIELDS[k].read()); });
+                refresh();
             }
-            var btn = document.getElementById('saveBtn');
-            btn.disabled = true;
-            msg.className = 'msg';
-            msg.textContent = 'Saving...';
-            fetch('/api/config', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            }).then(function (r) {
-                return r.json().then(function (body) { return { ok: r.ok, body: body }; });
-            }).then(function (res) {
-                btn.disabled = false;
-                if (!res.ok) {
-                    msg.className = 'msg err';
-                    msg.textContent = 'Could not save: ' + (res.body && res.body.error ? res.body.error : 'unknown error');
-                    return;
+            function buildNav() {
+                [['Run', 'run']].concat(SCHEMA.map(function (s) { return [s.section, (PAGES[s.section] || {}).icon || 'sliders']; })).forEach(function (item) {
+                    var a = $('nav').appendChild(el('a')); a.href = '#' + slug(item[0]); a.dataset.page = slug(item[0]);
+                    a.appendChild(icon(item[1])); a.appendChild(document.createTextNode(item[0]));
+                });
+            }
+            function mark(name, className, label) {
+                var a = document.querySelector('#nav a[data-page="' + name + '"]'), dot = a.querySelector('i');
+                if (dot) dot.remove();
+                if (className) { dot = a.appendChild(el('i', className)); dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', label); }
+            }
+            function show(name) {
+                if (!document.querySelector('#nav a[data-page="' + CSS.escape(name) + '"]')) name = 'run';
+                var moved = page !== null && page !== name; page = name;
+                document.querySelectorAll('#nav a').forEach(function (a) {
+                    if (a.dataset.page === name) { a.setAttribute('aria-current', 'page'); if (innerWidth <= 900) a.scrollIntoView({ block: 'nearest', inline: 'center' }); } else a.removeAttribute('aria-current');
+                });
+                $('runPanel').hidden = name !== 'run';
+                document.querySelectorAll('#panels > .panel').forEach(function (p) { p.hidden = p.id !== 'page-' + name; });
+                if (moved) scrollTo(0, 0);
+                if (name === 'run') { buildChecks(); loadTotals(); poll(); }
+            }
+            function goTo(key) {
+                var f = FIELDS[key], name = slug(f.field.section), details = f.box.closest('details');
+                if (page !== name) { history.pushState(null, '', '#' + name); show(name); }
+                if (details) details.open = true;
+                f.box.scrollIntoView({ block: 'center' });
+                var target = f.main.matches('input, select, textarea') ? f.main : f.main.querySelector('input'); target.focus({ preventScroll: true });
+                f.box.classList.remove('flash'); void f.box.offsetWidth; f.box.classList.add('flash');
+            }
+
+            // ---- changes and saving ----
+            function changedKeys() { return Object.keys(FIELDS).filter(function (k) { return JSON.stringify(FIELDS[k].read()) !== FIELDS[k].start; }); }
+            function setError(key, message) {
+                var f = FIELDS[key], old = f.box.querySelector('.error'); if (old) old.remove();
+                f.main.removeAttribute('aria-invalid'); f.main.setAttribute('aria-describedby', 'f_' + key + '_help');
+                if (!message) return;
+                var p = f.box.appendChild(el('p', 'error', message)); p.id = 'f_' + key + '_error';
+                f.main.setAttribute('aria-invalid', 'true'); f.main.setAttribute('aria-describedby', p.id);
+            }
+            function refresh() {
+                var changed = changedKeys(), pages = {}, ai = now('use_AI') === true;
+                Object.keys(FIELDS).forEach(function (k) {
+                    var f = FIELDS[k], is = changed.indexOf(k) >= 0;
+                    f.box.classList.toggle('changed', is);
+                    if (is) pages[slug(f.field.section)] = 1;
+                    if (f.field.ai) {
+                        f.box.classList.toggle('off', !ai);
+                        f.box.querySelectorAll('input, select, textarea, button').forEach(function (c) { c.disabled = !ai; });
+                    }
+                    if (f.refresh) f.refresh();
+                });
+                SCHEMA.forEach(function (s) { var n = slug(s.section); mark(n, pages[n] && 'changed', 'has unsaved changes'); });
+                $('savebar').hidden = !changed.length;
+                $('saveText').textContent = plural(changed.length, 'unsaved change');
+            }
+            function save() {
+                var changed = changedKeys(), payload = {}, values = {}, wrong = [];
+                if (!changed.length) return Promise.resolve(true);
+                changed.forEach(function (k) {
+                    var f = FIELDS[k].field, value = FIELDS[k].read();
+                    setError(k, value === undefined ? 'Enter a number.' : '');
+                    if (value === undefined) { wrong.push(k); return; }
+                    values[k] = value; (payload[f.config_module] = payload[f.config_module] || {})[k] = value;
+                });
+                if (wrong.length) { goTo(wrong[0]); return Promise.resolve(false); }
+                $('save').disabled = true; $('save').textContent = 'Saving…';
+                return getJson('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(function (r) {
+                    if (!r.ok) throw new Error(r.body.error || 'unknown error');
+                    Object.keys(values).forEach(function (k) {
+                        var module = FIELDS[k].field.config_module; (CONFIG[module] = CONFIG[module] || {})[k] = values[k];
+                        FIELDS[k].start = JSON.stringify(values[k]);
+                    });
+                    refresh(); buildChecks();
+                    toast('Saved ' + plural(changed.length, 'change') + '.' + (running ? ' They apply from the next start.' : ''));
+                    return true;
+                }).catch(function (e) {
+                    toast(e instanceof TypeError ? 'Not saved. The start window seems to be closed.' : 'Not saved. ' + e.message, true);
+                    return false;
+                }).finally(function () { $('save').disabled = false; $('save').textContent = 'Save changes'; });
+            }
+
+            // ---- find a setting ----
+            function find() {
+                var words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean), box = $('found'); box.textContent = '';
+                box.hidden = !words.length; if (!words.length) return;
+                var hits = Object.keys(FIELDS).map(function (k) {
+                    var f = FIELDS[k].field, label = f.label.toLowerCase(), all = label + ' ' + f.help.toLowerCase() + ' ' + f.section.toLowerCase() + ' ' + k.toLowerCase();
+                    if (!words.every(function (w) { return all.indexOf(w) >= 0; })) return null;
+                    return [words.every(function (w) { return label.indexOf(w) >= 0; }) ? 0 : 1, k];
+                }).filter(Boolean).sort(function (a, b) { return a[0] - b[0]; }).slice(0, 8);
+                hits.forEach(function (hit) {
+                    var f = FIELDS[hit[1]].field, b = button('', f.label, function () { $('find').value = ''; box.hidden = true; goTo(hit[1]); });
+                    b.appendChild(el('small', '', f.section + (f.advanced ? ', advanced options' : ''))); box.appendChild(b);
+                });
+                if (!hits.length) box.appendChild(el('p', '', 'No setting matches that. Try a shorter word.'));
+            }
+
+            // ---- run page ----
+            var running = false, offline = false, offset = 0, asking = false, run = 0, partial = '', tally, events, activity;
+            function resetLog() { run++; offset = 0; partial = ''; tally = { applied: 0, failed: 0, contacted: 0 }; events = []; activity = ''; $('log').textContent = ''; drawFeed(); }
+
+            // Turns the lines runAiBot.py prints into something readable.
+            function readLine(line) {
+                var m;
+                if ((m = line.match(/Now searching for "(.+)" <<<</))) { activity = 'Searching for ' + m[1]; events.push(['search', 'violet', m[1], 'New search']); }
+                else if ((m = line.match(/^Trying to Apply to "(.+)" job\. Job ID/))) activity = 'Applying to ' + m[1].replace(' | ', ' at ');
+                else if ((m = line.match(/^Successfully saved "(.+)" job\. Job ID/))) { tally.applied++; events.push(['check', 'mint', m[1].replace(' | ', ' at '), 'Added to your applied jobs']); }
+                else if (/^Failed to Easy apply!/.test(line)) { tally.failed++; events.push(['alert', 'red', activity.replace(/^Applying to /, '') || 'A job', 'Could not apply']); }
+                else if ((m = line.match(/^Hiring team: (.+) - (Invited.*|Messaged)$/))) { tally.contacted++; events.push(['send', 'blue', m[1], m[2]]); }
+                else if (/reached today's Easy Apply limit|Daily Easy Apply limit reached/i.test(line)) {
+                    if (!events.length || events[events.length - 1][3] !== 'Daily limit') events.push(['alert', 'amber', "LinkedIn's Easy Apply limit for today is reached", 'Daily limit']);
                 }
-                CONFIG = mergeIntoConfig(res.body);
-                BASELINE = JSON.parse(JSON.stringify(CONFIG));
-                msg.className = 'msg ok';
-                msg.textContent = 'Saved ' + changed + (changed === 1 ? ' change.' : ' changes.');
-            }).catch(function (err) {
-                btn.disabled = false;
-                msg.className = 'msg err';
-                msg.textContent = 'Could not save: ' + err;
-            });
-        }
-
-        function mergeIntoConfig(saved) {
-            // saved is the full user_config.json. Overlay it onto the effective CONFIG.
-            var merged = JSON.parse(JSON.stringify(CONFIG));
-            for (var cm in saved) {
-                if (!merged[cm]) merged[cm] = {};
-                for (var key in saved[cm]) { merged[cm][key] = saved[cm][key]; }
+                else if (/^The browser window was closed/.test(line)) events.push(['alert', 'red', 'The browser window was closed', 'Stopped']);
             }
-            return merged;
-        }
+            function drawFeed() {
+                var feed = $('feed'); feed.textContent = '';
+                events.slice(-60).reverse().forEach(function (e) {
+                    var li = feed.appendChild(el('li')), mark = li.appendChild(el('span', e[1])), words = li.appendChild(el('div', '', e[2]));
+                    mark.appendChild(icon(e[0])); words.appendChild(el('small', '', e[3]));
+                });
+                $('feedEmpty').hidden = !!events.length; feed.hidden = !events.length;
+                drawStatus();
+            }
+            function counts() {
+                return [plural(tally.applied, 'job') + ' saved', tally.failed + ' failed'].concat(tally.contacted ? [plural(tally.contacted, 'person').replace('persons', 'people') + ' contacted'] : []).join(', ');
+            }
+            function drawStatus(message) {
+                var state = offline ? 'offline' : running ? 'running' : 'idle', had = events.length > 0;
+                $('status').dataset.state = state;
+                $('statusTitle').textContent = { offline: 'Not connected', running: 'Applying now', idle: 'Ready to start' }[state];
+                $('statusText').textContent = message || { offline: 'The start window is closed. Open start.bat again to continue.',
+                    running: activity || 'Opening the browser. Leave its window open while the bot works.',
+                    idle: had ? 'Last run: ' + counts() + '.' : 'Press start and the bot applies with your saved settings.' }[state];
+                $('feedTitle').textContent = running || !had ? 'Activity' : 'Last run';
+                $('tally').textContent = had ? counts() : '';
+                var go = $('go'); go.classList.toggle('stop', running); go.disabled = offline;
+                go.querySelector('use').setAttribute('href', running ? '#stop' : '#run'); go.querySelector('span').textContent = running ? 'Stop' : 'Start applying';
+                mark('run', running && 'live', 'running');
+            }
+            function readLog() {
+                if (asking) return; asking = true; var mine = run;
+                getJson('/api/logs?offset=' + offset).then(function (r) {
+                    if (mine !== run) return;                           // a new run started meanwhile
+                    var d = r.body;
+                    if (d.next_offset < offset) resetLog();             // the log was started afresh
+                    offset = d.next_offset;
+                    if (!d.content) return;
+                    var lines = (partial + d.content).split(/\r?\n/), log = $('log'), end = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+                    partial = lines.pop(); lines.forEach(readLine);
+                    log.textContent = (log.textContent + d.content).slice(-200000);
+                    if (end) log.scrollTop = log.scrollHeight;
+                    drawFeed();
+                }).catch(function () {}).finally(function () { asking = false; });
+            }
+            function poll() {
+                return getJson('/api/status').then(function (r) {
+                    var was = running; running = r.body.running; offline = false; drawStatus();
+                    if (was && !running) loadTotals();
+                    if (page === 'run') readLog();
+                }).catch(function () { offline = true; drawStatus(); });
+            }
+            function loadTotals() {
+                getJson('/applied-jobs').then(function (r) {
+                    var jobs = r.status === 404 ? [] : r.ok ? r.body : null, people = {};
+                    if (!jobs) throw new Error();
+                    jobs.forEach(function (j) { j.People.forEach(function (p) { people[p.Link || p.Name] = 1; }); });
+                    $('total').textContent = jobs.length.toLocaleString('en-US');
+                    $('totalText').textContent = 'jobs so far, ' + plural(Object.keys(people).length, 'hiring contact') + '.';
+                }).catch(function () { $('total').textContent = '?'; $('totalText').textContent = 'Could not load the list.'; });
+            }
+            function buildChecks() {
+                $('checks').textContent = '';
+                [['Your name', 'first_name'], ['Phone number', 'phone_number'], ['Resume', 'default_resume_path'], ['Search terms', 'search_terms', 'job_description']].forEach(function (c) {
+                    var done = c.slice(1).some(function (k) { var f = FIELDS[k], v = f && saved(f.field.config_module, k); return Array.isArray(v) ? v.length : text(v).trim(); });
+                    var li = $('checks').appendChild(el('li')), line = li.appendChild(el('a')); line.href = '#';
+                    line.addEventListener('click', function (e) { e.preventDefault(); goTo(c[1]); });
+                    var dot = line.appendChild(el('span', done ? 'mint' : 'red')); dot.appendChild(icon(done ? 'check' : 'alert'));
+                    line.appendChild(document.createTextNode(c[0] + (done ? '' : ' is missing')));
+                });
+            }
+            function askStart() {
+                var terms = saved('search', 'search_terms') || [], description = text(saved('search', 'job_description')).trim(), plan = $('plan'), dirty = changedKeys().length; plan.textContent = '';
+                [['Looking for', description || terms.slice(0, 4).join(', ') + (terms.length > 4 ? ' and ' + (terms.length - 4) + ' more' : '') || 'Nothing set'],
+                 ['Where', saved('search', 'search_location') || 'Anywhere'],
+                 ['Hiring team', saved('settings', 'connect_hr') === true ? 'Contacted after each application' : 'Not contacted'],
+                 ['Stops', saved('settings', 'run_non_stop') === true && !saved('settings', 'run_in_background') ? "At LinkedIn's daily limit, or when you stop it" : 'After one round of your searches']].forEach(function (row) {
+                    plan.appendChild(el('dt', '', row[0])); plan.appendChild(el('dd', '', row[1]));
+                });
+                $('planTip').textContent = 'Real applications are sent from your LinkedIn account, without pausing for your review.' + (dirty ? ' Your ' + plural(dirty, 'unsaved change') + ' will be saved first.' : '');
+                $('confirmStart').textContent = dirty ? 'Save and start' : 'Start applying';
+                $('confirm').showModal();
+            }
+            function start() {
+                $('confirm').close();
+                save().then(function (ok) {
+                    if (!ok) return;
+                    $('go').disabled = true;
+                    getJson('/api/run', { method: 'POST' }).then(function (r) {
+                        if (!r.ok) throw new Error(r.body.error);
+                        running = true; resetLog();
+                    }).catch(function (e) { drawStatus(); toast('Could not start the bot. ' + e.message, true); });
+                });
+            }
+            function stop() {
+                $('go').disabled = true; $('statusText').textContent = 'Stopping…';
+                getJson('/api/stop', { method: 'POST' }).then(function () { running = false; drawStatus(); loadTotals(); })
+                    .catch(function () { drawStatus(); toast('Could not stop the bot. Close the start window to end it.', true); });
+            }
 
-        function loadAll() {
-            Promise.all([
-                fetch('/api/schema').then(function (r) { return r.json(); }),
-                fetch('/api/config').then(function (r) { return r.json(); })
-            ]).then(function (results) {
-                SCHEMA = results[0];
-                CONFIG = results[1] || {};
-                BASELINE = JSON.parse(JSON.stringify(CONFIG));
-                buildTabs();
-            }).catch(function (err) {
-                document.getElementById('panels').innerHTML =
-                    '<p style="color:#dc2626">Could not load settings from the app. Is it still running? (' + err + ')</p>';
+            // ---- update banner. Checked after the page works, so a dead network delays nothing. ----
+            function checkUpdate() {
+                var box = $('update'), words = box.querySelector('span'), action = box.querySelector('button');
+                getJson('/api/update-check').then(function (r) {
+                    if (!r.body.update_available) return;
+                    words.textContent = 'Version ' + r.body.latest + ' is available. You have ' + r.body.current + '.'; box.hidden = false;
+                }).catch(function () {});
+                action.addEventListener('click', function () {
+                    action.disabled = true; words.textContent = 'Updating, please wait…';
+                    getJson('/api/update', { method: 'POST' }).then(function (r) {
+                        words.textContent = r.body.ok ? 'Updated. Close the start window and open it again.' : 'Update failed. ' + r.body.message; action.hidden = true;
+                    }).catch(function (e) { words.textContent = 'Update failed. ' + e.message; action.disabled = false; });
+                });
+            }
+
+            function showTheme() {
+                var dark = document.documentElement.dataset.theme === 'dark';
+                $('theme').querySelector('use').setAttribute('href', dark ? '#sun' : '#moon');
+                $('theme').title = dark ? 'Switch to light' : 'Switch to dark'; $('theme').setAttribute('aria-label', $('theme').title);
+            }
+
+            // ---- start ----
+            $('theme').addEventListener('click', function () {
+                var root = document.documentElement; root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+                try { localStorage.setItem('theme', root.dataset.theme); } catch (e) {}
+                showTheme();
             });
-        }
+            showTheme();
+            $('find').addEventListener('input', find);
+            $('find').addEventListener('keydown', function (e) {
+                var first = $('found').querySelector('button');
+                if (e.key === 'Escape') { this.value = ''; find(); }
+                else if (first && e.key === 'Enter') first.click();
+                else if (first && e.key === 'ArrowDown') { e.preventDefault(); first.focus(); }
+            });
+            $('found').addEventListener('keydown', function (e) {
+                var next = { ArrowDown: 'nextElementSibling', ArrowUp: 'previousElementSibling' }[e.key];
+                if (next) { e.preventDefault(); (document.activeElement[next] || $('find')).focus(); }
+                else if (e.key === 'Escape') { $('found').hidden = true; $('find').focus(); }
+            });
+            document.addEventListener('click', function (e) { if (!e.target.closest('.find')) $('found').hidden = true; });
+            $('panels').addEventListener('input', refresh); $('panels').addEventListener('change', refresh);
+            $('save').addEventListener('click', save);
+            $('discard').addEventListener('click', function () { buildPages(); show(page); toast('Changes discarded.'); });
+            $('go').addEventListener('click', function () { if (running) stop(); else askStart(); });
+            $('confirmStart').addEventListener('click', start);
+            $('cancelStart').addEventListener('click', function () { $('confirm').close(); });
+            addEventListener('hashchange', function () { show(location.hash.slice(1)); });
+            addEventListener('popstate', function () { show(location.hash.slice(1)); });
+            addEventListener('beforeunload', function (e) { if (changedKeys().length) e.preventDefault(); });
+            addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
 
-        document.getElementById('saveBtn').addEventListener('click', saveConfig);
-        document.getElementById('reloadBtn').addEventListener('click', function () {
-            document.getElementById('saveMsg').textContent = 'Reloading saved settings...';
-            loadAll();
-        });
-
-        loadAll();
-        pollLoop();
+            Promise.all([getJson('/api/schema'), getJson('/api/config')]).then(function (r) {
+                SCHEMA = r[0].body; CONFIG = r[1].body;
+                buildNav(); resetLog(); buildPages(); show(location.hash.slice(1) || 'run');
+                (function loop() { poll().finally(function () { setTimeout(loop, 1500); }); })();
+                checkUpdate();
+            }).catch(function (e) {
+                console.error(e);
+                $('runPanel').hidden = false; $('status').dataset.state = 'offline'; $('statusTitle').textContent = 'Could not load';
+                $('statusText').textContent = 'Check that the start window is still open, then refresh this page.';
+            });
+        })();
     </script>
 </body>
 </html>

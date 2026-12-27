@@ -219,46 +219,10 @@ def _terminate(proc) -> None:
             pass
 
 
-# The update bar is appended to the rendered page instead of being written into
-# control_panel.html, so that template stays a pure offline document.
-# ponytail: string append at </body>; move it into the template if it ever needs
-# to be more than a one-line banner.
-_UPDATE_BAR = '''
-<div id="updateBar" style="display:none;position:sticky;bottom:0;z-index:10;background:#fffbeb;
-     border-top:1px solid #dce1e8;padding:10px 16px;font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1f2733">
-  <span id="updateText"></span>
-  <button id="updateBtn" style="margin-left:8px;padding:4px 12px;border:0;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer">Update now</button>
-</div>
-<script>
-(function () {
-    var bar = document.getElementById('updateBar');
-    var text = document.getElementById('updateText');
-    var btn = document.getElementById('updateBtn');
-    // Fired after the page is already interactive, so a slow or dead network
-    // delays nothing. A failed check simply leaves the bar hidden.
-    fetch('/api/update-check').then(function (r) { return r.json(); }).then(function (d) {
-        if (!d.update_available) return;
-        text.textContent = 'Update available: ' + d.current + ' -> ' + d.latest;
-        bar.style.display = 'block';
-    }).catch(function () {});
-    btn.addEventListener('click', function () {
-        btn.disabled = true;
-        text.textContent = 'Updating, please wait...';
-        fetch('/api/update', {method: 'POST'}).then(function (r) { return r.json(); }).then(function (d) {
-            text.textContent = d.ok ? 'Updated. Close this window and start the app again.'
-                                    : 'Update failed. ' + d.message;
-            btn.style.display = 'none';
-        }).catch(function (err) { text.textContent = 'Update failed. ' + err; btn.disabled = false; });
-    });
-})();
-</script>
-'''
-
-
 @app.route('/')
 def home():
-    """Serve the control panel single-page app, with the update bar appended."""
-    return render_template('control_panel.html').replace('</body>', _UPDATE_BAR + '</body>', 1)
+    """Serve the control panel single-page app."""
+    return render_template('control_panel.html')
 
 
 @app.route('/history')

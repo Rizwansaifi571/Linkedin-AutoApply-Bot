@@ -1,83 +1,377 @@
 WEBVTT
 
-00:00.000 --> 00:05.160
+1
+00:00:00.000 --> 00:00:05.160
 Applying for jobs means typing
 the same answers again and again.
 
-00:05.160 --> 00:07.980
+2
+00:00:05.160 --> 00:00:07.980
 This free tool
 does that part for you.
 
-00:08.383 --> 00:10.863
+3
+00:00:08.383 --> 00:00:10.863
 It runs on your own computer.
 
-00:10.863 --> 00:15.023
+4
+00:00:10.863 --> 00:00:15.023
 Double-click start,
 and the control panel opens in your browser.
 
-00:15.633 --> 00:18.393
+5
+00:00:15.633 --> 00:00:18.393
 First, add your profile and resume.
 
-00:18.393 --> 00:20.293
+6
+00:00:18.393 --> 00:00:20.293
 You only do this once.
 
-00:20.850 --> 00:23.110
+7
+00:00:20.850 --> 00:00:23.110
 Next, choose the jobs you want.
 
-00:23.110 --> 00:25.930
+8
+00:00:23.110 --> 00:00:25.930
 Here, it’s remote Python developer roles.
 
-00:26.483 --> 00:28.583
+9
+00:00:26.483 --> 00:00:29.343
+You can narrow the search
+as much as you like.
+
+10
+00:00:29.343 --> 00:00:35.243
+Set the location, the date, remote or on site,
+experience level and job type.
+
+11
+00:00:35.243 --> 00:00:38.583
+Or just describe the job in your own words.
+
+12
+00:00:38.583 --> 00:00:44.723
+Advanced options go further,
+like certain companies, or verified jobs only.
+
+13
+00:00:45.217 --> 00:00:47.317
 Then tell it what to avoid.
 
-00:28.583 --> 00:31.863
+14
+00:00:47.317 --> 00:00:50.597
 Add the word “senior”,
 and senior jobs are skipped.
 
-00:31.863 --> 00:36.643
+15
+00:00:50.597 --> 00:00:55.377
 It matches whole words,
 so blocking Java won’t block JavaScript.
 
-00:37.367 --> 00:38.607
+16
+00:00:56.100 --> 00:00:58.760
+It reads the job description, too.
+
+17
+00:00:58.760 --> 00:01:03.380
+If a job asks for more experience
+than you have, it’s skipped.
+
+18
+00:01:03.380 --> 00:01:07.920
+The same goes for phrases
+and companies you don’t want.
+
+19
+00:01:07.920 --> 00:01:09.340
+Need a visa?
+
+20
+00:01:09.340 --> 00:01:13.040
+It can skip jobs that say
+they won’t sponsor one.
+
+21
+00:01:13.433 --> 00:01:14.673
 Press start.
 
-00:38.607 --> 00:44.067
+22
+00:01:14.673 --> 00:01:20.133
 It opens each matching job
 and fills in the form using your saved answers.
 
-00:44.633 --> 00:49.573
+23
+00:01:20.700 --> 00:01:26.540
+It uploads your resume, picks from dropdowns,
+and fills in every kind of question.
+
+24
+00:01:26.540 --> 00:01:29.980
+But it never ticks
+a legal consent box for you.
+
+25
+00:01:29.980 --> 00:01:32.000
+That decision stays yours.
+
+26
+00:01:32.633 --> 00:01:37.573
 When it finds a new question,
 it saves it to a list.
 
-00:49.573 --> 00:53.673
+27
+00:01:37.573 --> 00:01:41.673
 Add your answer,
 and it will know it next time.
 
-00:54.133 --> 00:56.793
+28
+00:01:42.133 --> 00:01:45.473
+Some questions need more
+than a saved answer.
+
+29
+00:01:45.473 --> 00:01:48.753
+Turn on AI,
+and it writes one for you.
+
+30
+00:01:48.753 --> 00:01:55.253
+It reads the question, the job description
+and your resume, then fills in the answer.
+
+31
+00:01:55.253 --> 00:02:00.073
+Use OpenAI, Gemini or DeepSeek
+with your own key,
+
+32
+00:02:00.073 --> 00:02:03.093
+or a model running
+on your own computer.
+
+33
+00:02:03.093 --> 00:02:07.193
+New answers are saved to a list,
+so you can check them.
+
+34
+00:02:07.583 --> 00:02:10.643
+While it runs, you can follow it live.
+
+35
+00:02:10.643 --> 00:02:14.603
+You see every search,
+and every job it saves.
+
+36
+00:02:14.603 --> 00:02:15.963
+Stop it whenever you want,
+
+37
+00:02:15.963 --> 00:02:20.323
+or let it keep going
+until LinkedIn’s daily limit.
+
+38
+00:02:20.323 --> 00:02:22.383
+Then it stops by itself.
+
+39
+00:02:22.950 --> 00:02:25.610
 Want to check everything first?
 
-00:56.793 --> 00:58.713
+40
+00:02:25.610 --> 00:02:27.530
 Start the bot from the terminal,
 
-00:58.713 --> 01:02.653
+41
+00:02:27.530 --> 00:02:31.470
 and it waits on the review page
 until you say go.
 
-01:03.183 --> 01:05.243
+42
+00:02:32.000 --> 00:02:35.340
+Some jobs are on
+the company’s own website.
+
+43
+00:02:35.340 --> 00:02:38.840
+If you allow those, the bot saves the link.
+
+44
+00:02:38.840 --> 00:02:42.980
+You open it, apply yourself,
+and mark it as applied.
+
+45
+00:02:43.600 --> 00:02:45.660
 Every application is recorded,
 
-01:05.243 --> 01:07.823
+46
+00:02:45.660 --> 00:02:48.240
 so you always know where you applied.
 
-01:08.383 --> 01:10.643
+47
+00:02:48.800 --> 00:02:52.280
+Filter the list by date,
+work style or type.
+
+48
+00:02:52.280 --> 00:02:55.080
+See who is hiring for each job.
+
+49
+00:02:55.080 --> 00:02:57.740
+And export everything
+to a spreadsheet.
+
+50
+00:02:58.550 --> 00:03:00.710
+Now, the people who are hiring.
+
+51
+00:03:00.710 --> 00:03:03.870
+Turn this on, and after each application,
+
+52
+00:03:03.870 --> 00:03:07.370
+it sends the hiring team
+a connection request.
+
+53
+00:03:07.370 --> 00:03:09.370
+The note is personal.
+
+54
+00:03:09.370 --> 00:03:14.610
+Their name, the job, the company
+and the job link are filled in for you.
+
+55
+00:03:14.610 --> 00:03:19.050
+If you’re already connected,
+they get a direct message instead.
+
+56
+00:03:19.050 --> 00:03:23.210
+Nobody is contacted twice,
+and you set the daily limit.
+
+57
+00:03:23.633 --> 00:03:26.133
+Everyone is on the People tab.
+
+58
+00:03:26.133 --> 00:03:29.253
+Who you still need to contact,
+who hasn’t answered,
+
+59
+00:03:29.253 --> 00:03:31.913
+who accepted, and who replied.
+
+60
+00:03:31.913 --> 00:03:35.553
+Press refresh,
+and it checks LinkedIn for the latest.
+
+61
+00:03:36.183 --> 00:03:39.463
+When someone accepts,
+send them a message.
+
+62
+00:03:39.463 --> 00:03:43.063
+Introduce yourself,
+or ask for a referral.
+
+63
+00:03:43.063 --> 00:03:46.263
+You see what they’ll get
+before it goes out.
+
+64
+00:03:46.263 --> 00:03:48.623
+You can also pick several people,
+
+65
+00:03:48.623 --> 00:03:53.523
+and it works through the list,
+with a short pause between each one.
+
+66
+00:03:53.950 --> 00:03:57.770
+No answer after a few days?
+Send a follow-up.
+
+67
+00:03:57.770 --> 00:03:59.710
+It checks the conversation first,
+
+68
+00:03:59.710 --> 00:04:02.910
+so anyone who already replied
+gets nothing.
+
+69
+00:04:03.417 --> 00:04:08.217
+And if a request has been waiting for weeks,
+take it back.
+
+70
+00:04:08.217 --> 00:04:13.057
+Select the old ones,
+and withdraw them all in one go.
+
+71
+00:04:13.533 --> 00:04:19.413
+There’s a second bot, for startup jobs
+on Y Combinator’s job board.
+
+72
+00:04:19.413 --> 00:04:22.933
+It writes a message for each job,
+and sends it.
+
+73
+00:04:22.933 --> 00:04:24.553
+Try a dry run first,
+
+74
+00:04:24.553 --> 00:04:27.733
+and it only shows you
+what it would write.
+
+75
+00:04:28.250 --> 00:04:30.830
+The small things are covered, too.
+
+76
+00:04:30.830 --> 00:04:32.730
+Type to find any setting.
+
+77
+00:04:32.730 --> 00:04:34.850
+Switch to dark mode.
+
+78
+00:04:34.850 --> 00:04:38.630
+And when there’s a new version,
+update with one click.
+
+79
+00:04:39.167 --> 00:04:41.427
 It’s free and open source.
 
-01:10.643 --> 01:15.483
+80
+00:04:41.427 --> 00:04:46.267
 Automation can break LinkedIn’s rules,
 so read the warning first.
 
-01:15.483 --> 01:17.423
+81
+00:04:46.267 --> 00:04:48.207
 The link is on screen.
 
-01:17.423 --> 01:19.603
+82
+00:04:48.207 --> 00:04:50.387
 If it helps you, leave a star.

@@ -39,9 +39,9 @@ Want to check each form before it is sent? Start the bot from a terminal and it 
 ## Watch the walkthrough
 
 <!-- DEMO_VIDEO -->
-<a href="https://cdn.jsdelivr.net/gh/Rizwansaifi571/Linkedin-AutoApply-Bot@main/assets/walkthrough.mp4"><img src="assets/demo-poster.png" alt="Watch the walkthrough, 82 seconds with voice and subtitles" width="100%"></a>
+<a href="https://easy-apply-bot.vercel.app/#walkthrough"><img src="assets/demo-poster.png" alt="Watch the walkthrough, five minutes with voice and subtitles" width="100%"></a>
 
-Shown with sample data on a demo job page.
+Five minutes, every feature: search and filters, form filling, AI answers, connection requests, messages, follow-ups, and the Y Combinator bot. The video opens on the website, where you can jump to any part. Shown with sample data.
 
 ## Quick start
 

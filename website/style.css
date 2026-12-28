@@ -58,6 +58,10 @@ h1 em { font-style: normal; color: var(--amber) }
 video { width: 100%; aspect-ratio: 16/9 }
 #play { position: absolute; inset: 0; margin: auto; width: 118px; height: 118px; border: 0; border-radius: 50%; background: var(--amber); color: var(--ink); cursor: pointer; display: grid; place-items: center; top: 48%; transition: transform .35s var(--out) }
 #play[hidden] { display: none } #play:hover { transform: scale(1.08) } #play svg { width: 42px; height: 50px; margin-left: 8px }
+.chapters { list-style: none; margin: 26px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 20px }
+.chapters button { width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 13px; background: none; color: #fff; font-weight: 650; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px }
+.chapters span { min-width: 2.6em; color: #c3c7ee; font-weight: 500; font-variant-numeric: tabular-nums } .chapters button:hover { background: #1c1f4d }
+.chapters [aria-current] { background: var(--amber); color: var(--ink) } .chapters [aria-current] span { color: var(--ink) } .chapters [aria-current]:hover { background: var(--amber) }
 
 /* filters */
 .filters { background: var(--mist) } .filters .two > div > p { margin-top: 22px; font-size: 1.2rem; color: var(--soft); max-width: 30em }
@@ -104,11 +108,12 @@ video { width: 100%; aspect-ratio: 16/9 }
 footer { background: var(--night); color: #c3c7ee; padding-block: 56px 64px } footer .wrap { display: grid; gap: 14px } .by { font: 750 1.5rem Bricolage; color: #fff; letter-spacing: -.02em } footer p a { display: inline-block; padding-block: 9px } footer p:nth-child(2) a { margin-right: 26px; color: #fff; font-weight: 600 } .fine { font-size: 1rem }
 
 @media (max-width: 860px) {
+  .chapters { grid-template-columns: 1fr 1fr; gap: 2px 8px }
   nav { gap: 16px } nav .link { display: none }
   .two, .hero-in, .record-head, .steps, .install .two { grid-template-columns: minmax(0, 1fr) } .hero-in { height: auto; gap: 44px; padding-top: 26px } .form { justify-self: stretch; max-width: none; min-height: 0; height: 350px; padding: 24px 22px; overflow: hidden; border-radius: 26px 26px 0 0 }
   .film-head { display: grid; gap: 14px; margin-bottom: 28px } .player { border-radius: 18px } #play { width: 76px; height: 76px } #play svg { width: 27px; height: 32px; margin-left: 5px }
   .talk, .learn h2 { grid-row: auto; grid-column: auto } .record-head { gap: 18px; margin-bottom: 34px } .record img { aspect-ratio: 4/3; object-position: left top; border-radius: 18px 18px 0 0 }
   .you, .bot { padding-inline: 24px !important } .extras dl > div { grid-template-columns: 1fr; padding: 24px 0 }
 }
-@media (max-width: 560px) { #play { width: 56px; height: 56px; top: auto; bottom: 10px } #play svg { width: 20px; height: 24px; margin-left: 4px } .bot ol { display: grid; grid-template: none; grid-auto-flow: row } .warn .wrap { display: grid } .cta .btn { flex: 1 1 100% } .tabs button { padding: 0 15px } .jobs li { padding-left: 18px } .jobs .no { transform: translateX(8px) } }
+@media (max-width: 560px) { .chapters { grid-template-columns: 1fr } #play { width: 56px; height: 56px; top: auto; bottom: 10px } #play svg { width: 20px; height: 24px; margin-left: 4px } .bot ol { display: grid; grid-template: none; grid-auto-flow: row } .warn .wrap { display: grid } .cta .btn { flex: 1 1 100% } .tabs button { padding: 0 15px } .jobs li { padding-left: 18px } .jobs .no { transform: translateX(8px) } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } html { scroll-behavior: auto } }

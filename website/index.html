@@ -56,7 +56,7 @@
 <main id="main">
 <section class="film" id="walkthrough" aria-labelledby="h-film">
   <div class="wrap">
-    <div class="film-head"><h2 id="h-film">See the whole thing in 82 seconds</h2><p>With voice and subtitles. Everything shown is sample data.</p></div>
+    <div class="film-head"><h2 id="h-film">See every feature</h2><p>Five minutes, with voice and subtitles. Pick a part below to jump to it. Everything shown is sample data.</p></div>
     <div class="player">
       <video id="video" controls preload="none" playsinline poster="/media/poster.webp" width="1920" height="1080">
         <source src="/media/walkthrough.mp4" type="video/mp4">
@@ -65,6 +65,26 @@
       </video>
       <button id="play" type="button" hidden aria-label="Play the walkthrough"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
     </div>
+    <ol class="chapters" id="chapters" aria-label="Jump to a part of the video">
+      <li><button type="button" data-t="0.0"><span>0:00</span> What it does</button></li>
+      <li><button type="button" data-t="15.9"><span>0:15</span> Set up</button></li>
+      <li><button type="button" data-t="21.2"><span>0:20</span> Search options</button></li>
+      <li><button type="button" data-t="45.5"><span>0:45</span> Skip jobs you don’t want</button></li>
+      <li><button type="button" data-t="73.7"><span>1:13</span> Form filling</button></li>
+      <li><button type="button" data-t="92.9"><span>1:32</span> New questions</button></li>
+      <li><button type="button" data-t="102.4"><span>1:42</span> AI answers</button></li>
+      <li><button type="button" data-t="127.9"><span>2:07</span> Watch it live</button></li>
+      <li><button type="button" data-t="143.3"><span>2:22</span> Check before sending</button></li>
+      <li><button type="button" data-t="152.3"><span>2:32</span> Company website jobs</button></li>
+      <li><button type="button" data-t="163.9"><span>2:43</span> Applied jobs list</button></li>
+      <li><button type="button" data-t="178.9"><span>2:58</span> Connection requests</button></li>
+      <li><button type="button" data-t="203.9"><span>3:23</span> People tab</button></li>
+      <li><button type="button" data-t="216.5"><span>3:36</span> Messages and referrals</button></li>
+      <li><button type="button" data-t="234.3"><span>3:53</span> Follow-ups</button></li>
+      <li><button type="button" data-t="243.7"><span>4:03</span> Withdraw requests</button></li>
+      <li><button type="button" data-t="253.8"><span>4:13</span> Y Combinator bot</button></li>
+      <li><button type="button" data-t="268.6"><span>4:28</span> Dark mode and updates</button></li>
+    </ol>
   </div>
 </section>
 

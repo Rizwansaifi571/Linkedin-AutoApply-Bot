@@ -24,6 +24,17 @@ play.hidden = false; video.controls = false;
 play.addEventListener('click', () => { video.controls = true; video.play(); video.focus(); });
 video.addEventListener('play', () => { play.hidden = true; });
 
+// Chapters: jump to a feature, and mark the one that is playing
+const chapters = $$('#chapters button');
+chapters.forEach(b => b.addEventListener('click', () => {
+  video.controls = true; video.currentTime = Number(b.dataset.t); video.play();
+  $('.player').scrollIntoView({ block: 'nearest' });
+}));
+video.addEventListener('timeupdate', () => {
+  const now = chapters.findLast(b => Number(b.dataset.t) <= video.currentTime + .1);
+  chapters.forEach(b => b === now ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+});
+
 // Filters: the same whole-word rule as find_bad_word() in runAiBot.py
 const letter = /[\p{L}\p{N}_]/u;
 function findBadWord(text, words) {

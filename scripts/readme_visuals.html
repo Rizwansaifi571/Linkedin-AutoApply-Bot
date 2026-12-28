@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>README pictures</title>
+<!-- Source of the pictures in assets/. Render with: python scripts/build_readme_assets.py
+     All names and jobs are made up. -->
+<style>
+@font-face { font-family: Figtree; src: url(../static/fonts/figtree-latin.woff2); font-weight: 300 900 }
+@font-face { font-family: Bricolage; src: url(../static/fonts/bricolage-grotesque-latin.woff2); font-weight: 200 800 }
+:root { --blue: #2323c9; --deep: #1a1a9e; --amber: #ffb938; --ink: #12143a; --mist: #e9ebfa; --soft: #565a8c; --red: #a3211b; --green: #0d6b3c }
+* { box-sizing: border-box; margin: 0 }
+body { background: none; color: var(--ink); font: 500 20px/1.4 Figtree }
+h1, h2, h3 { font-family: Bricolage; font-weight: 800; letter-spacing: -.03em; line-height: 1 }
+.shot { width: 100%; margin-bottom: 40px; position: relative; overflow: hidden; border-radius: 28px }
+.logo { display: flex; align-items: center; gap: 13px; font: 700 23px Figtree }
+.logo i { width: 42px; height: 42px; border-radius: 11px; background: var(--amber); display: flex; align-items: end; justify-content: center; gap: 4px; padding: 10px 0 }
+.logo i b { width: 5px; border-radius: 2px; background: var(--ink) }
+
+/* hero */
+:is(#hero, #social) { background: var(--blue); color: #fff; height: 610px; padding: 48px 56px }
+:is(#hero, #social) h1 { font-size: 98px; line-height: .93; margin: 74px 0 28px; width: 650px }
+:is(#hero, #social) h1 em { font-style: normal; color: var(--amber) }
+:is(#hero, #social) p { font-size: 25px; line-height: 1.36; width: 500px; color: #dfe1ff }
+.form { position: absolute; right: 56px; top: 48px; width: 420px; height: 640px; background: #fff; color: var(--ink); border-radius: 24px; padding: 28px 28px }
+.form header { display: flex; gap: 15px; align-items: center; padding-bottom: 20px; font-size: 17px; color: var(--soft); line-height: 1.3 }
+.form header strong { display: block; font: 700 22px Bricolage; color: var(--ink) }
+.tile { flex: none; width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; font: 700 19px Bricolage; background: #f6c667; color: var(--ink) }
+.q { margin-top: 15px; font-size: 17px; font-weight: 600 }
+.q div { margin-top: 6px; display: flex; align-items: center; height: 52px; border-radius: 12px; background: var(--mist); padding: 0 10px 0 17px; font-size: 21px; font-weight: 650 }
+.tick { margin-left: auto; width: 31px; height: 31px; border-radius: 50%; background: var(--amber); display: grid; place-items: center }
+.tick svg { width: 17px }
+
+/* features */
+#features { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; border-radius: 0 }
+.card { border-radius: 28px; padding: 36px 38px; overflow: hidden; position: relative; grid-column: span 6; min-height: 410px; display: flex; flex-direction: column }
+.card h3 { font-size: 43px }
+.card > p { margin-top: 13px; font-size: 21px; line-height: 1.38; max-width: 27em }
+.card .art { margin-top: auto; padding-top: 28px }
+.low { min-height: 325px }
+.w7 { grid-column: span 7 } .w5 { grid-column: span 5 }
+.mist { background: var(--mist) } .mist > p { color: #41457a }
+.blue { background: var(--blue); color: #fff } .blue > p { color: #dcdeff }
+.amber { background: var(--amber) } .amber > p { color: #4a3300 }
+.dark { background: var(--ink); color: #fff } .dark > p { color: #c3c7ee }
+.job { display: flex; align-items: center; background: #fff; border-radius: 14px; padding: 15px 18px; margin-top: 9px; font: 700 23px Bricolage }
+.job span { margin-left: auto; font: 700 17px Figtree; border-radius: 9px; padding: 7px 13px; background: #ffdad6; color: var(--red) }
+.job.no { color: #77728a }
+.job.no b { font-weight: 700; text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 3px }
+.job.yes span { background: #cdf2dc; color: var(--green) }
+.say { border-radius: 16px; padding: 16px 20px; font-size: 20px; line-height: 1.35; background: var(--deep); width: 88% }
+.say small, .note small { display: block; font-size: 16px; font-weight: 600; opacity: .8; margin-bottom: 2px }
+.say.me { margin: 10px 0 0 auto; background: #fff; color: var(--ink); font-weight: 650 }
+.bars { display: flex; align-items: end; gap: 7px; height: 150px; margin-bottom: -36px }
+.bars i { flex: 1; background: var(--ink); border-radius: 6px 6px 0 0 }
+.note { background: #262a63; border-radius: 16px; padding: 20px 22px; font-size: 21px; line-height: 1.42 }
+.note mark { background: none; color: var(--amber); font-weight: 700 }
+.row { display: flex; align-items: center; padding: 13px 0; border-top: 2px solid #cfd3f2; font: 700 23px Bricolage }
+.row span { margin-left: auto; font: 600 18px Figtree; color: #41457a }
+.addr { font: 800 78px/1 Bricolage; letter-spacing: -.045em; color: var(--amber) }
+
+/* how it works */
+#steps { background: var(--ink); color: #fff; display: grid; grid-template-columns: 5fr 8fr }
+#steps > div { padding: 40px 44px 44px }
+#steps > div + div { background: var(--blue) }
+#steps h3 { font-size: 35px; margin-bottom: 24px }
+#steps h3 em { font-style: normal; color: var(--amber) }
+#steps ol { list-style: none; padding: 0; display: grid; gap: 17px 36px; counter-reset: n }
+#steps div + div ol { grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(4, auto) }
+#steps li { counter-increment: n; display: flex; gap: 14px; font-size: 21px; line-height: 1.3; font-weight: 550 }
+#steps li::before { content: counter(n); flex: none; width: 1.1em; font: 800 25px/1.1 Bricolage; color: var(--amber) }
+
+/* links that look like buttons, poster, social card */
+.btn { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 30px; border-radius: 16px; font: 700 23px Figtree; width: max-content }
+#btn-start { background: var(--amber); color: var(--ink) } #btn-watch { background: var(--blue); color: #fff }
+#poster { width: 1280px; height: 720px; background: var(--blue); border-radius: 0 }
+#social { width: 1280px; height: 640px; border-radius: 0 }
+#poster img { position: absolute; left: 440px; top: 90px; width: 1010px; border-radius: 22px }
+#poster h2 { position: absolute; left: 64px; bottom: 64px; font-size: 55px; line-height: 1; color: #fff; width: 370px }
+#poster .play { position: absolute; left: 64px; top: 90px; width: 150px; height: 150px; border-radius: 50%; background: var(--amber); display: grid; place-items: center }
+
+
+@media (max-width: 600px) {
+  .shot { border-radius: 20px }
+  #hero { height: 640px; padding: 26px 26px } .logo { font-size: 20px }
+  #hero h1 { font-size: 57px; width: auto; margin: 30px 0 16px } #hero p { width: auto; font-size: 20px }
+  .form { left: 26px; right: 26px; top: 388px; width: auto; padding: 20px }
+  .form header { padding-bottom: 6px }
+  #features { gap: 12px } .card, .w5, .w7, .low { grid-column: span 12; min-height: 0; border-radius: 20px; padding: 28px 24px }
+  .card h3 { font-size: 36px } .card > p { font-size: 19px }
+  .job { padding: 13px 14px; font-size: 19px } .job span { font-size: 15px; padding: 6px 10px }
+  .bars { margin-bottom: -28px; height: 120px } .addr { font-size: 62px }
+  #steps { grid-template-columns: 1fr } #steps > div { padding: 28px 24px } #steps div + div ol { display: grid; grid-template-columns: 1fr; grid-auto-flow: row; grid-template-rows: none }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute"><symbol id="t" viewBox="0 0 17 17"><path d="M2.500 9l4 4 8-9" fill="none" stroke="#12143a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+
+<section class="shot" id="hero">
+  <div class="logo"><i><b style="height:9px"></b><b style="height:16px"></b><b style="height:12px"></b><b style="height:21px"></b></i>LinkedIn Auto Apply Bot</div>
+  <h1>Stop typing the <em>same answers.</em></h1>
+  <p>It finds jobs that fit your rules and fills in Easy Apply for you.</p>
+  <div class="form">
+    <header><span class="tile">AR</span><div><strong>Python Developer</strong>Acme Robotics, Remote</div></header>
+    <div class="q">Years of experience with Python?<div>3<span class="tick"><svg><use href="#t"/></svg></span></div></div>
+    <div class="q">What is your notice period in days?<div>30<span class="tick"><svg><use href="#t"/></svg></span></div></div>
+    <div class="q">Are you authorized to work here?<div>Yes<span class="tick"><svg><use href="#t"/></svg></span></div></div>
+    <div class="q">Which city do you live in?<div>Sample City<span class="tick"><svg><use href="#t"/></svg></span></div></div>
+    <div class="q">Mobile phone number<div>000-000-0000<span class="tick"><svg><use href="#t"/></svg></span></div></div>
+  </div>
+</section>
+
+<section class="shot" id="features">
+  <div class="card w7 mist"><h3>Skips the wrong jobs</h3><p>Block words in titles, descriptions and companies. It matches whole words, so blocking Java keeps JavaScript.</p>
+    <div class="art"><div class="job no"><b>Senior Python Developer</b><span>Skipped</span></div><div class="job no"><b>Java Developer</b><span>Skipped</span></div><div class="job yes">JavaScript Developer<span>Kept</span></div></div></div>
+  <div class="card w5 blue"><h3>Learns your answers</h3><p>A new question goes on a list. Answer it once and it's ready for next time.</p>
+    <div class="art"><div class="say"><small>New question</small>Which text editor do you prefer?</div><div class="say me"><small>Your answer</small>VS Code</div></div></div>
+  <div class="card w5 amber"><h3>Remembers every application</h3><p>Search them, see each day, or export a CSV.</p>
+    <div class="art"><div class="bars"><i style="height:26%"></i><i style="height:26%"></i><i style="height:76%"></i><i style="height:51%"></i><i style="height:26%"></i><i style="height:76%"></i><i style="height:51%"></i><i style="height:100%"></i><i style="height:76%"></i><i style="height:26%"></i><i style="height:100%"></i><i style="height:51%"></i></div></div></div>
+  <div class="card w7 dark"><h3>Says hello to the hiring team</h3><p>Turn it on to send a personal note after you apply, up to a daily limit you set.</p>
+    <div class="art"><div class="note"><small>Connection request</small>Hi <mark>Sam</mark>, I applied for the <mark>Python Developer</mark> role at <mark>Acme Robotics</mark> and would love to connect.</div></div></div>
+  <div class="card mist low"><h3>AI only if you want it</h3><p>Off by default. Use your own key, or a model on your computer.</p>
+    <div class="art"><div class="row">OpenAI, Gemini, DeepSeek<span>your key</span></div><div class="row">Ollama, LM Studio<span>no key</span></div></div></div>
+  <div class="card blue low"><h3>Runs on your computer</h3><p>The control panel opens in your browser and only this computer can reach it.</p>
+    <div class="art"><div class="addr">127.0.0.1</div></div></div>
+</section>
+
+<section class="shot" id="steps">
+  <div><h3>You, <em>once</em></h3><ol><li>Add your profile and resume</li><li>Choose the jobs you want</li><li>List the words to avoid</li><li>Press Start applying</li></ol></div>
+  <div><h3>The bot, <em>for every job</em></h3><ol><li>Checks title and company</li><li>Reads the description</li><li>Skips it if a rule says no</li><li>Opens Easy Apply</li><li>Fills in your answers</li><li>Saves any new question</li><li>Submits the application</li><li>Records it in your history</li></ol></div>
+</section>
+
+<a class="shot btn" id="btn-start">Quick start</a>
+<a class="shot btn" id="btn-watch"><svg width="17" height="20" viewBox="0 0 17 20"><path d="M1 1.500v17l15-8.500z" fill="#ffb938"/></svg>Watch the walkthrough</a>
+
+<section class="shot" id="poster"><img src="../assets/panel-history-light.png" alt=""><div class="play"><svg width="62" height="70" viewBox="0 0 17 20" style="margin-left:12px"><path d="M1 1.500v17l15-8.500z" fill="#12143a" stroke="#12143a" stroke-width="1.500" stroke-linejoin="round"/></svg></div><h2>Watch the walkthrough</h2></section>
+
+<section class="shot" id="social"></section>
+<script>
+  // The social card is the hero at its own size
+  document.getElementById('social').innerHTML = document.getElementById('hero').innerHTML;
+</script>
+</html>

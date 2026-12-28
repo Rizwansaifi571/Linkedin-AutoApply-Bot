@@ -1,21 +1,45 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-  <img src="assets/hero-light.svg" alt="LinkedIn Auto Apply Bot. Easy Apply, done by your own rules. A job card moves through filter, form and review." width="100%">
+  <source media="(max-width: 600px)" srcset="assets/hero-phone.png">
+  <img src="assets/hero.png" alt="LinkedIn Auto Apply Bot. Stop typing the same answers. It finds jobs that fit your rules and fills in Easy Apply for you." width="100%">
 </picture>
 
 <div align="center">
 
-**A free bot that finds jobs and fills LinkedIn Easy Apply on your computer.**
+<a href="#quick-start"><img src="assets/button-start.png" alt="Quick start" height="48"></a>
+<a href="#watch-the-walkthrough"><img src="assets/button-watch.png" alt="Watch the walkthrough" height="48"></a>
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-14B8A6?style=flat-square)](https://www.python.org/downloads/)
-[![MIT license](https://img.shields.io/badge/License-MIT-8B5CF6?style=flat-square)](LICENSE)
-[![Local-first](https://img.shields.io/badge/Local--first-127.0.0.1-14B8A6?style=flat-square)](docs/how-it-works.md#what-stays-on-your-computer)
+**Free, open source, and it runs on your own computer.**
 
-[Demo](#full-demo) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Docs](docs/README.md)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-2323C9?style=flat-square)](https://www.python.org/downloads/)
+[![MIT license](https://img.shields.io/badge/License-MIT-2323C9?style=flat-square)](LICENSE)
+[![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2323C9?style=flat-square)](docs/install.md)
 
 </div>
 
-<img src="assets/demo.gif" alt="A job with Senior in the title is skipped, known answers are filled in, a new question is saved, and the bot waits on the review page." width="100%">
+<img src="assets/demo.gif" alt="Senior and Java jobs are skipped and the JavaScript job is kept. Then saved answers fill in an application form." width="100%">
+
+## What it does
+
+<picture>
+  <source media="(max-width: 600px)" srcset="assets/features-phone.png">
+  <img src="assets/features.png" alt="Skips the wrong jobs. Learns your answers. Remembers every application. Says hello to the hiring team if you turn it on. AI only if you want it. Runs on your computer." width="100%">
+</picture>
+
+## How it works
+
+<picture>
+  <source media="(max-width: 600px)" srcset="assets/steps-phone.png">
+  <img src="assets/steps.png" alt="You, once: add your profile and resume, choose the jobs you want, list the words to avoid, press Start applying. The bot, for every job: checks title and company, reads the description, skips it if a rule says no, opens Easy Apply, fills in your answers, saves any new question, submits, and records it." width="100%">
+</picture>
+
+Want to check each form before it is sent? Start the bot from a terminal and it waits on the review page. [Every step in detail](docs/how-it-works.md)
+
+## Watch the walkthrough
+
+<!-- DEMO_VIDEO -->
+<a href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot/blob/main/assets/walkthrough.mp4"><img src="assets/demo-poster.png" alt="Watch the walkthrough, 82 seconds with voice and subtitles" width="100%"></a>
+
+Shown with sample data on a demo job page.
 
 ## Quick start
 
@@ -48,36 +72,6 @@ chmod +x start.sh && ./start.sh
 ```
 
 </details>
-
-## Features
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/features-dark.svg">
-  <img src="assets/features-light.svg" alt="Precise search, smart filters, an answer bank, optional AI, runs locally, and hiring team contact." width="100%">
-</picture>
-
-## How it works
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/pipeline-dark.svg">
-  <img src="assets/pipeline-light.svg" alt="Six steps: search, filter, answer, review, submit, history. A question that is not in the answer bank is saved for you." width="100%">
-</picture>
-
-The review pause works when you start the bot from a terminal. [Every step in detail](docs/how-it-works.md)
-
-## Full demo
-
-<!-- DEMO_VIDEO -->
-<img src="assets/demo-poster.png" alt="The applied jobs page with sample applications." width="100%">
-
-Shown with sample data on a demo job page.
-
-## In numbers
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/charts-dark.svg">
-  <img src="assets/charts-light.svg" alt="You do 4 steps once, the bot does 8 for every job. Lines of code by language. AI providers: OpenAI, DeepSeek, Gemini or a local server." width="100%">
-</picture>
 
 ## Control panel
 
@@ -158,7 +152,7 @@ Click a picture to enlarge it. The data is made up.
 
 Built by **Mohd Rizwan**
 
-[Portfolio](https://rizwansaifi571.github.io/) · [LinkedIn](https://www.linkedin.com/in/rizwansaifi2614/) · [GitHub](https://github.com/Rizwansaifi571) · [Contribute](CONTRIBUTING.md) · [License](LICENSE) · [Notice](NOTICE)
+[Portfolio](https://rizwansaifi571.github.io/) · [LinkedIn](https://www.linkedin.com/in/rizwansaifi2614/) · [GitHub](https://github.com/Rizwansaifi571) · [Docs](docs/README.md) · [Contribute](CONTRIBUTING.md) · [License](LICENSE) · [Notice](NOTICE)
 
 Not affiliated with LinkedIn.
 

@@ -37,7 +37,7 @@ Want to check each form before it is sent? Start the bot from a terminal and it 
 ## Watch the walkthrough
 
 <!-- DEMO_VIDEO -->
-<a href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot/blob/main/assets/walkthrough.mp4"><img src="assets/demo-poster.png" alt="Watch the walkthrough, 82 seconds with voice and subtitles" width="100%"></a>
+<a href="https://cdn.jsdelivr.net/gh/Rizwansaifi571/Linkedin-AutoApply-Bot@main/assets/walkthrough.mp4"><img src="assets/demo-poster.png" alt="Watch the walkthrough, 82 seconds with voice and subtitles" width="100%"></a>
 
 Shown with sample data on a demo job page.
 

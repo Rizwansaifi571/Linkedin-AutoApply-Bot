@@ -1,0 +1,83 @@
+WEBVTT
+
+00:00.000 --> 00:05.160
+Applying for jobs means typing
+the same answers again and again.
+
+00:05.160 --> 00:07.980
+This free tool
+does that part for you.
+
+00:08.383 --> 00:10.863
+It runs on your own computer.
+
+00:10.863 --> 00:15.023
+Double-click start,
+and the control panel opens in your browser.
+
+00:15.633 --> 00:18.393
+First, add your profile and resume.
+
+00:18.393 --> 00:20.293
+You only do this once.
+
+00:20.850 --> 00:23.110
+Next, choose the jobs you want.
+
+00:23.110 --> 00:25.930
+Here, it’s remote Python developer roles.
+
+00:26.483 --> 00:28.583
+Then tell it what to avoid.
+
+00:28.583 --> 00:31.863
+Add the word “senior”,
+and senior jobs are skipped.
+
+00:31.863 --> 00:36.643
+It matches whole words,
+so blocking Java won’t block JavaScript.
+
+00:37.367 --> 00:38.607
+Press start.
+
+00:38.607 --> 00:44.067
+It opens each matching job
+and fills in the form using your saved answers.
+
+00:44.633 --> 00:49.573
+When it finds a new question,
+it saves it to a list.
+
+00:49.573 --> 00:53.673
+Add your answer,
+and it will know it next time.
+
+00:54.133 --> 00:56.793
+Want to check everything first?
+
+00:56.793 --> 00:58.713
+Start the bot from the terminal,
+
+00:58.713 --> 01:02.653
+and it waits on the review page
+until you say go.
+
+01:03.183 --> 01:05.243
+Every application is recorded,
+
+01:05.243 --> 01:07.823
+so you always know where you applied.
+
+01:08.383 --> 01:10.643
+It’s free and open source.
+
+01:10.643 --> 01:15.483
+Automation can break LinkedIn’s rules,
+so read the warning first.
+
+01:15.483 --> 01:17.423
+The link is on screen.
+
+01:17.423 --> 01:19.603
+If it helps you, leave a star.

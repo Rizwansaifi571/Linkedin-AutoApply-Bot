@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinkedIn Auto Apply Bot: stop typing the same answers</title>
+<meta name="description" content="A free, open-source bot that finds jobs that fit your rules and fills in Easy Apply for you, on your own computer.">
+<meta name="theme-color" content="#2323c9">
+<link rel="canonical" href="https://easy-apply-bot.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://easy-apply-bot.vercel.app/">
+<meta property="og:title" content="LinkedIn Auto Apply Bot">
+<meta property="og:description" content="Stop typing the same answers. Free, open source, and it runs on your own computer.">
+<meta property="og:image" content="https://easy-apply-bot.vercel.app/media/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/main.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <symbol id="i-tick" viewBox="0 0 17 17"><path d="M2.500 9l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 17 20"><path d="M2 2.500v15l13-7.500z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="38" height="38">Auto Apply Bot</a>
+    <a class="link" href="#walkthrough">Walkthrough</a>
+    <a class="link" href="#filters">Try the filters</a>
+    <a class="link" href="#install">Install</a>
+    <a class="btn ghost" href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot">GitHub</a>
+  </nav>
+  <div class="wrap hero-in">
+    <div class="pitch">
+      <h1>Stop typing the <em>same answers.</em></h1>
+      <p>A free bot that finds LinkedIn jobs that fit your rules and fills in Easy Apply for you, on your own computer.</p>
+      <div class="cta"><a class="btn amber" href="#install">Install it</a><a class="btn ghost" href="#walkthrough"><svg aria-hidden="true"><use href="#i-play"/></svg>Watch the walkthrough</a></div>
+    </div>
+    <div class="form" id="form" role="img" aria-label="Sample application form, filled in with saved answers">
+      <div class="who"><b class="tile" id="tile">AR</b><div><strong>Python Developer</strong><span id="company">Acme Robotics, Remote</span></div></div>
+      <div class="q">Years of experience with Python?<div><span>3</span><i><svg><use href="#i-tick"/></svg></i></div></div>
+      <div class="q">What is your notice period in days?<div><span>30</span><i><svg><use href="#i-tick"/></svg></i></div></div>
+      <div class="q">Are you authorized to work here?<div><span>Yes</span><i><svg><use href="#i-tick"/></svg></i></div></div>
+      <div class="q">Which city do you live in?<div><span>Sample City</span><i><svg><use href="#i-tick"/></svg></i></div></div>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<section class="film" id="walkthrough" aria-labelledby="h-film">
+  <div class="wrap">
+    <div class="film-head"><h2 id="h-film">See the whole thing in 82 seconds</h2><p>With voice and subtitles. Everything shown is sample data.</p></div>
+    <div class="player">
+      <video id="video" controls preload="none" playsinline poster="/media/poster.webp" width="1920" height="1080">
+        <source src="/media/walkthrough.mp4" type="video/mp4">
+        <track kind="captions" src="/media/walkthrough.vtt" srclang="en" label="English">
+        <a href="/media/walkthrough.mp4">Download the walkthrough video</a>
+      </video>
+      <button id="play" type="button" hidden aria-label="Play the walkthrough"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section class="filters" id="filters" aria-labelledby="h-filters">
+  <div class="wrap two">
+    <div>
+      <h2 id="h-filters">Block a word. Watch the jobs go.</h2>
+      <p>This is the bot's own rule. It matches whole words, so blocking Java keeps JavaScript.</p>
+      <form id="block" autocomplete="off">
+        <label for="word">Skip job titles with these words</label>
+        <div class="field"><ul id="chips" aria-label="Blocked words"></ul><input id="word" name="word" type="text" maxlength="30" placeholder="Type a word" enterkeyhint="done"><button class="btn blue" type="submit">Block</button></div>
+      </form>
+      <p class="hints">Try <button type="button" data-word="Java">Java</button><button type="button" data-word="Lead">Lead</button><button type="button" data-word="Intern">Intern</button></p>
+    </div>
+    <div>
+      <ul class="jobs" id="jobs">
+        <li>Senior Python Developer</li><li>Java Developer</li><li>JavaScript Developer</li><li>Lead Data Engineer</li><li>Internal Tools Developer</li><li>Python Developer</li>
+      </ul>
+      <p class="count" id="count" role="status"></p>
+    </div>
+  </div>
+</section>
+
+<section class="learn" aria-labelledby="h-learn">
+  <div class="wrap two">
+    <h2 id="h-learn">Answer a new question once</h2>
+    <div class="talk">
+      <p class="them"><small>A form asks</small>Which text editor do you prefer?</p>
+      <p class="me"><small>You add your answer</small>VS Code</p>
+      <p class="them"><small>Next time</small>The bot already knows.</p>
+    </div>
+    <p class="aside">New questions are saved to a list for you to review. By default, unknown yes or no questions get "Yes" and number questions get "1". You can turn that off in Run settings.</p>
+  </div>
+</section>
+
+<section class="record" aria-labelledby="h-record">
+  <div class="wrap">
+    <div class="record-head"><h2 id="h-record">Know exactly where you applied</h2><p>Every application is recorded on your computer. Search them, see each day, or export a CSV.</p></div>
+    <img src="/media/history.webp" width="1920" height="1200" loading="lazy" alt="The Applied jobs page with sample data: 39 jobs applied, a chart of each day, search and filters.">
+  </div>
+</section>
+
+<section class="steps" aria-labelledby="h-steps">
+  <h2 id="h-steps" class="sr">How it works</h2>
+  <div class="you"><h3>You, once</h3><ol><li>Add your profile and resume</li><li>Choose the jobs you want</li><li>List the words to avoid</li><li>Press Start applying</li></ol></div>
+  <div class="bot"><h3>The bot, for every job</h3><ol><li>Checks title and company</li><li>Reads the description</li><li>Skips it if a rule says no</li><li>Opens Easy Apply</li><li>Fills in your answers</li><li>Saves any new question</li><li>Submits the application</li><li>Records it in your history</li></ol>
+  <p>Want to check each form first? Start the bot from a terminal and it waits on the review page.</p></div>
+</section>
+
+<section class="extras" aria-labelledby="h-extras">
+  <div class="wrap">
+    <h2 id="h-extras">Yours to control</h2>
+    <dl>
+      <div><dt>Runs on your computer</dt><dd>The control panel opens in your browser, and only your computer can reach it. Your answers go to LinkedIn when you apply.</dd></div>
+      <div><dt>AI only if you want it</dt><dd>Off by default. Use your own OpenAI, Gemini or DeepSeek key, or a local model through Ollama or LM Studio.</dd></div>
+      <div><dt>Says hello to the hiring team</dt><dd>Also off by default. Turn it on to send a personal note after you apply, up to a daily limit you set.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="warn" aria-labelledby="h-warn">
+  <div class="wrap">
+    <svg viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8L93 82H7z" fill="#12143a" stroke="#12143a" stroke-width="12" stroke-linejoin="round"/><path d="M50 33v23" stroke="#ffb938" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="72" r="5.500" fill="#ffb938"/></svg>
+    <div><h2 id="h-warn">Read this first</h2><p>LinkedIn's User Agreement prohibits bots and automated access. Your account can be restricted, and you are responsible for how you use this.</p><a href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot/blob/main/docs/legal.md">Read the full terms</a></div>
+  </div>
+</section>
+
+<section class="install" id="install" aria-labelledby="h-install">
+  <div class="wrap two">
+    <div><h2 id="h-install">Install it</h2><p>You need Python 3.10 or newer, Google Chrome and a LinkedIn account.</p><p>The first start sets everything up, then opens the control panel in your browser.</p><a class="btn amber" href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot">Open on GitHub</a></div>
+    <div class="term">
+      <div class="tabs" role="tablist" aria-label="Your computer"><button role="tab" id="t-win" aria-controls="p-win" aria-selected="true">Windows</button><button role="tab" id="t-mac" aria-controls="p-mac" aria-selected="false" tabindex="-1">macOS</button><button role="tab" id="t-lin" aria-controls="p-lin" aria-selected="false" tabindex="-1">Linux</button></div>
+      <div role="tabpanel" id="p-win" aria-labelledby="t-win"><pre tabindex="0"><code>git clone https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot.git
+cd Linkedin-AutoApply-Bot
+.\start.bat</code></pre></div>
+      <div role="tabpanel" id="p-mac" aria-labelledby="t-mac"><pre tabindex="0"><code>git clone https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot.git
+cd Linkedin-AutoApply-Bot
+chmod +x start.command && ./start.command</code></pre></div>
+      <div role="tabpanel" id="p-lin" aria-labelledby="t-lin"><pre tabindex="0"><code>git clone https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot.git
+cd Linkedin-AutoApply-Bot
+chmod +x start.sh && ./start.sh</code></pre></div>
+      <button class="copy" id="copy" type="button" hidden>Copy commands</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="by">Built by Mohd Rizwan</p>
+    <p><a href="https://rizwansaifi571.github.io/">Portfolio</a><a href="https://www.linkedin.com/in/rizwansaifi2614/">LinkedIn</a><a href="https://github.com/Rizwansaifi571">GitHub</a><a href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot/tree/main/docs">Docs</a><a href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot/blob/main/LICENSE">MIT license</a></p>
+    <p class="fine">Not affiliated with LinkedIn. This project began as a fork of <a href="https://github.com/GodsScion/Auto_job_applier_linkedIn">Auto Job Applier</a> by Sai Vignesh Golla.</p>
+  </div>
+</footer>
+</body>
+</html>

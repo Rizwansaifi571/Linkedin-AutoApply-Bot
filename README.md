@@ -10,6 +10,8 @@
 
 **Free, open source, and it runs on your own computer.**
 
+[Visit the website](https://easy-apply-bot.vercel.app)
+
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-2323C9?style=flat-square)](https://www.python.org/downloads/)
 [![MIT license](https://img.shields.io/badge/License-MIT-2323C9?style=flat-square)](LICENSE)
 [![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-2323C9?style=flat-square)](docs/install.md)

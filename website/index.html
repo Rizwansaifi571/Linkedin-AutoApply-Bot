@@ -56,7 +56,7 @@
 <main id="main">
 <section class="film" id="walkthrough" aria-labelledby="h-film">
   <div class="wrap">
-    <div class="film-head"><h2 id="h-film">See every feature</h2><p>Five minutes, with voice and subtitles. Pick a part below to jump to it. Everything shown is sample data.</p></div>
+    <div class="film-head"><h2 id="h-film">See every feature</h2><p>Four and a half minutes, with voice and subtitles. Pick a part below to jump to it. Everything shown is sample data.</p></div>
     <div class="player">
       <video id="video" controls preload="none" playsinline poster="/media/poster.webp" width="1920" height="1080">
         <source src="/media/walkthrough.mp4" type="video/mp4">
@@ -82,8 +82,6 @@
       <li><button type="button" data-t="216.5"><span>3:36</span> Messages and referrals</button></li>
       <li><button type="button" data-t="234.3"><span>3:53</span> Follow-ups</button></li>
       <li><button type="button" data-t="243.7"><span>4:03</span> Withdraw requests</button></li>
-      <li><button type="button" data-t="253.8"><span>4:13</span> Y Combinator bot</button></li>
-      <li><button type="button" data-t="268.6"><span>4:28</span> Dark mode and updates</button></li>
     </ol>
   </div>
 </section>
@@ -123,7 +121,23 @@
 <section class="record" aria-labelledby="h-record">
   <div class="wrap">
     <div class="record-head"><h2 id="h-record">Know exactly where you applied</h2><p>Every application is recorded on your computer. Search them, see each day, or export a CSV.</p></div>
-    <img src="/media/history.webp" width="1920" height="1200" loading="lazy" alt="The Applied jobs page with sample data: 39 jobs applied, a chart of each day, search and filters.">
+    <img src="/media/history.webp" width="1920" height="1200" loading="lazy" alt="The Applied jobs page with sample data: 39 jobs applied, a chart of each day, search, filters, and a hiring contact under a job.">
+  </div>
+</section>
+
+<section class="reach" id="reach" aria-labelledby="h-reach">
+  <div class="wrap two">
+    <div>
+      <h2 id="h-reach">Then reach the people hiring</h2>
+      <p>Turn this on, and the bot contacts the hiring team after you apply. You set the daily limit, and nobody is contacted twice.</p>
+      <dl>
+        <div><dt>Connect</dt><dd>A request with their name, the job, the company and the job link filled in. Someone already connected to you gets a direct message instead.</dd></div>
+        <div><dt>Message</dt><dd>When someone accepts, introduce yourself or ask for a referral. Write to one person or several.</dd></div>
+        <div><dt>Follow up</dt><dd>No answer after a few days? Send a follow-up. Anyone who already replied is left out.</dd></div>
+        <div><dt>Withdraw</dt><dd>Take back requests that have been waiting for weeks, all in one go.</dd></div>
+      </dl>
+    </div>
+    <img src="/media/people.webp" width="1920" height="1200" loading="lazy" alt="The People tab with sample data: each hiring contact, whether they were contacted, and buttons to connect, message or withdraw.">
   </div>
 </section>
 
@@ -134,13 +148,25 @@
   <p>Want to check each form first? Start the bot from a terminal and it waits on the review page.</p></div>
 </section>
 
+<section class="all" aria-labelledby="h-all">
+  <div class="wrap">
+    <h2 id="h-all">Everything it does</h2>
+    <div class="groups">
+      <div><h3>Finds jobs</h3><ul><li>Searches by title, location, date, remote or on site, experience level and job type</li><li>Or by a description in your own words</li><li>Can keep to certain companies, or verified jobs only</li><li>Skips jobs by title, description, company, experience or visa rules</li></ul></div>
+      <div><h3>Applies for you</h3><ul><li>Uploads your resume and fills in the form</li><li>Saves every new question for you to review</li><li>Writes answers with AI, if you turn it on</li><li>Shows its progress live, and stops at LinkedIn's daily limit</li><li>Saves links to jobs on company websites, so you can apply yourself</li></ul></div>
+      <div><h3>Keeps track</h3><ul><li>Records every application</li><li>Filters them by date, work style or type</li><li>Shows who is hiring for each job</li><li>Exports to a spreadsheet</li></ul></div>
+      <div><h3>Reaches people</h3><ul><li>Sends connection requests with a personal note</li><li>Sends messages and referral requests</li><li>Sends follow-ups when you press the button</li><li>Checks LinkedIn for who accepted and who replied</li><li>Withdraws old requests</li></ul></div>
+    </div>
+  </div>
+</section>
+
 <section class="extras" aria-labelledby="h-extras">
   <div class="wrap">
     <h2 id="h-extras">Yours to control</h2>
     <dl>
       <div><dt>Runs on your computer</dt><dd>The control panel opens in your browser, and only your computer can reach it. Your answers go to LinkedIn when you apply.</dd></div>
-      <div><dt>AI only if you want it</dt><dd>Off by default. Use your own OpenAI, Gemini or DeepSeek key, or a local model through Ollama or LM Studio.</dd></div>
-      <div><dt>Says hello to the hiring team</dt><dd>Also off by default. Turn it on to send a personal note after you apply, up to a daily limit you set.</dd></div>
+      <div><dt>AI only if you want it</dt><dd>Off by default. Turn it on, and it answers form questions from the job description and your resume. Use your own OpenAI, Gemini or DeepSeek key, or a local model through Ollama or LM Studio.</dd></div>
+      <div><dt>Consent stays with you</dt><dd>The bot never ticks a legal consent box for you.</dd></div>
     </dl>
   </div>
 </section>
@@ -176,7 +202,6 @@ chmod +x start.sh && ./start.sh</code></pre></div>
   <div class="wrap">
     <p class="by">Built by Mohd Rizwan</p>
     <p><a href="https://rizwansaifi571.github.io/">Portfolio</a><a href="https://www.linkedin.com/in/rizwansaifi2614/">LinkedIn</a><a href="https://github.com/Rizwansaifi571">GitHub</a><a href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot/tree/main/docs">Docs</a><a href="https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot/blob/main/LICENSE">MIT license</a></p>
-    <p class="fine">Not affiliated with LinkedIn. This project began as a fork of <a href="https://github.com/GodsScion/Auto_job_applier_linkedIn">Auto Job Applier</a> by Sai Vignesh Golla.</p>
   </div>
 </footer>
 </body>

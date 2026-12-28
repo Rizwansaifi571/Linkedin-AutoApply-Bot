@@ -27,6 +27,20 @@
   <img src="assets/features.png" alt="Skips the wrong jobs. Learns your answers. Remembers every application. Says hello to the hiring team if you turn it on. AI only if you want it. Runs on your computer." width="100%">
 </picture>
 
+| Feature | What you get |
+|---|---|
+| **Finds jobs** | Search by title, location, date, remote or on site, experience level and job type, or describe the job in your own words. Keep to certain companies or verified jobs. |
+| **Skips jobs** | By title, description, company, experience or visa rules. |
+| **Fills in forms** | Uploads your resume and answers the questions. New ones are saved for you to review. It never ticks a legal consent box. |
+| **Answers with AI** | If you turn it on, it answers from the job description and your resume. |
+| **Shows progress** | Follow each job live and stop when you want. It stops by itself at LinkedIn's daily limit. |
+| **Company websites** | Saves the link so you can apply yourself, then mark it as applied. |
+| **Keeps a record** | Filter by date, work style or type, see who is hiring, and export a CSV. |
+| **Connects** | Sends the hiring team a request with a personal note, or a message if you are already connected. |
+| **Messages** | Introduce yourself or ask for a referral, to one person or several. |
+| **Follows up** | Skips anyone who already replied. |
+| **Withdraws** | Takes back old requests in one go. |
+
 ## How it works
 
 <picture>
@@ -39,9 +53,9 @@ Want to check each form before it is sent? Start the bot from a terminal and it 
 ## Watch the walkthrough
 
 <!-- DEMO_VIDEO -->
-<a href="https://easy-apply-bot.vercel.app/#walkthrough"><img src="assets/demo-poster.png" alt="Watch the walkthrough, five minutes with voice and subtitles" width="100%"></a>
+<a href="https://easy-apply-bot.vercel.app/#walkthrough"><img src="assets/demo-poster.png" alt="Watch the walkthrough, four and a half minutes with voice and subtitles" width="100%"></a>
 
-Five minutes, every feature: search and filters, form filling, AI answers, connection requests, messages, follow-ups, and the Y Combinator bot. The video opens on the website, where you can jump to any part. Shown with sample data.
+Four and a half minutes, every feature: search and filters, form filling, AI answers, connection requests, messages and follow-ups. The video opens on the website, where you can jump to any part. Shown with sample data.
 
 ## Quick start
 
@@ -92,6 +106,10 @@ Click a picture to enlarge it. The data is made up.
 <td><a href="assets/panel-run-settings-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/panel-run-settings-dark.png"><img src="assets/panel-run-settings-light.png" alt="Run settings page: how the bot behaves while it works"></picture></a></td>
 <td><a href="assets/panel-history-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/panel-history-dark.png"><img src="assets/panel-history-light.png" alt="Applied jobs page: every application, with search and filters"></picture></a></td>
 </tr>
+<tr>
+<td><a href="assets/panel-networking-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/panel-networking-dark.png"><img src="assets/panel-networking-light.png" alt="Networking page: connection requests and the note to send"></picture></a></td>
+<td><a href="assets/panel-people-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/panel-people-dark.png"><img src="assets/panel-people-light.png" alt="People tab: hiring contacts, and buttons to connect, message or withdraw"></picture></a></td>
+</tr>
 </table>
 
 ## More
@@ -126,12 +144,13 @@ Click a picture to enlarge it. The data is made up.
 </details>
 
 <details>
-<summary><b>Y Combinator bot</b></summary>
+<summary><b>Contacting the hiring team</b></summary>
 
-- Applies on workatastartup.com with a personal message for each job.
-- Start it with `python runYCBot.py`.
-- It sends for real unless you set `YC_DRY_RUN = True`.
-- [Y Combinator guide](docs/yc-bot.md)
+- Off by default. Turn it on in **Networking**.
+- Someone already connected to you gets a direct message instead of a request. Nobody is contacted twice.
+- You set how many requests go out each day. Keep it low, because LinkedIn restricts accounts that send too many.
+- Messages, follow-ups and withdrawals go out only when you press the button, on the **People** tab of Applied jobs.
+- [Networking settings](docs/config-settings.md)
 
 </details>
 

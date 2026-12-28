@@ -66,7 +66,7 @@ def validate_personals() -> None | ValueError | TypeError:
     check_string(zipcode, "zipcode")
     check_string(country, "country")
     
-    check_string(ethnicity, "ethnicity", ["Decline", "Hispanic/Latino", "American Indian or Alaska Native", "Asian", "Black or African American", "Native Hawaiian or Other Pacific Islander", "White", "Other"],  min_length=0)
+    check_string(ethnicity, "ethnicity", ["Decline", "Hispanic/Latino", "American Indian or Alaska Native", "Asian", "Black or African American", "Native Hawaiian or Other Pacific Islander", "White", "Other", ""])
     check_string(gender, "gender", ["Male", "Female", "Other", "Decline", ""])
     check_string(disability_status, "disability_status", ["Yes", "No", "Decline"])
     check_string(veteran_status, "veteran_status", ["Yes", "No", "Decline"])
@@ -109,38 +109,32 @@ def validate_search() -> None | ValueError | TypeError:
     global __validation_file_path
     __validation_file_path = "config/search.py"
 
-    check_list(search_terms, "search_terms", min_length=1)
+    check_string(job_description, "job_description")
+    check_list(search_terms, "search_terms", min_length=0 if job_description.strip() else 1)
     check_string(search_location, "search_location")
     check_int(switch_number, "switch_number", 1)
     check_boolean(randomize_search_order, "randomize_search_order")
 
     check_string(sort_by, "sort_by", ["", "Most recent", "Most relevant"])
     check_string(date_posted, "date_posted", ["", "Any time", "Past month", "Past week", "Past 24 hours"])
-    check_string(salary, "salary")
 
     check_boolean(easy_apply_only, "easy_apply_only")
 
-    check_list(experience_level, "experience_level", ["Internship", "Entry level", "Associate", "Mid-Senior level", "Director", "Executive"])
+    check_list(experience_level, "experience_level", ["Entry level", "Senior", "Manager", "Director", "Executive", "Internship", "Associate", "Mid-Senior level"])
     check_list(job_type, "job_type", ["Full-time", "Part-time", "Contract", "Temporary", "Volunteer", "Internship", "Other"])
     check_list(on_site, "on_site", ["On-site", "Remote", "Hybrid"])
 
     check_list(companies, "companies")
-    check_list(location, "location")
     check_list(industry, "industry")
-    check_list(job_function, "job_function")
-    check_list(job_titles, "job_titles")
-    check_list(benefits, "benefits")
-    check_list(commitments, "commitments")
 
     check_boolean(under_10_applicants, "under_10_applicants")
     check_boolean(in_your_network, "in_your_network")
-    check_boolean(fair_chance_employer, "fair_chance_employer")
-
-    check_boolean(pause_after_filters, "pause_after_filters")
+    check_boolean(verified_jobs_only, "verified_jobs_only")
 
     check_list(about_company_bad_words, "about_company_bad_words")
     check_list(about_company_good_words, "about_company_good_words")
     check_list(bad_words, "bad_words")
+    check_list(title_bad_words, "title_bad_words")
     check_boolean(security_clearance, "security_clearance")
     check_boolean(did_masters, "did_masters")
     check_int(current_experience, "current_experience", -1)
@@ -156,11 +150,12 @@ def validate_secrets() -> None | ValueError | TypeError:
     global __validation_file_path
     __validation_file_path = "config/secrets.py"
 
-    check_string(username, "username", min_length=5)
-    check_string(password, "password", min_length=5)
+    # Both may be blank: then the user signs in by hand.
+    check_string(username, "username")
+    check_string(password, "password")
 
     check_boolean(use_AI, "use_AI")
-    check_string(llm_api_url, "llm_api_url", min_length=5)
+    check_string(llm_api_url, "llm_api_url", min_length=5 if use_AI and ai_provider != "gemini" else 0)
     check_string(llm_api_key, "llm_api_key")
     check_string(ai_provider, "ai_provider", ["openai", "deepseek", "gemini"])
     check_string(llm_model, "llm_model")

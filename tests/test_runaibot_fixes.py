@@ -143,13 +143,6 @@ def test_a_javascript_job_is_not_skipped_by_the_bad_word_java(bot, monkeypatch):
     assert description.startswith("Senior JavaScript")
 
 
-# ------------------------- F: recommended_wait was inverted ------------------------
-def test_recommended_filter_wait_is_not_inverted(bot):
-    assert bot.recommended_filter_wait(1) == 1    # the default click_gap must still pause
-    assert bot.recommended_filter_wait(3) == 1
-    assert bot.recommended_filter_wait(0) == 0    # only "no click gap" means no pause
-
-
 # ---------- B: an unreadable job description no longer blocks the application ----------
 def test_unreadable_job_description_does_not_skip_the_job(bot, monkeypatch):
     monkeypatch.setattr(bot, "driver", FakeDriver([]), raising=False)
@@ -193,23 +186,84 @@ def test_stop_before_submit_setting_is_always_defined(bot):
     assert isinstance(bot.stop_before_submit, bool)
 
 
-# ------------------------- URL filters can be removed from the search -------------------
-def test_remove_url_filters_drops_only_the_named_remote_value(bot, monkeypatch):
-    monkeypatch.setattr(bot, "remove_url_filters", ["f_WT=2"], raising=False)
-    params = {"keywords": "Python", "f_WT": "1,2,3", "f_AL": "true"}
-    bot._remove_url_filters(params)
-    assert params == {"keywords": "Python", "f_WT": "1,3", "f_AL": "true"}
+# ------------------ results skipped before they are opened ------------------
+def test_title_words_and_companies_are_checked_on_the_card(bot, monkeypatch):
+    monkeypatch.setattr(bot, "title_bad_words", ["Senior", "Lead"])
+    monkeypatch.setattr(bot, "companies", [])
+    assert bot.unwanted_card("Senior Python Developer", "Acme") == 'the title contains "Senior"'
+    assert bot.unwanted_card("Leadership Programme Developer", "Acme") is None
+    monkeypatch.setattr(bot, "companies", ["Google"])
+    assert bot.unwanted_card("Python Developer", "Acme") and not bot.unwanted_card("Python Developer", "Google")
 
 
-def test_remove_url_filters_drops_a_whole_filter_and_never_the_search_itself(bot, monkeypatch):
-    monkeypatch.setattr(bot, "remove_url_filters", ["F_wt", "keywords"], raising=False)
-    params = {"keywords": "Python", "f_WT": "2"}
-    bot._remove_url_filters(params)
-    assert params == {"keywords": "Python"}
+def test_an_unwanted_card_is_counted_once(bot, monkeypatch):
+    monkeypatch.setattr(bot, "title_bad_words", ["Senior"])
+    monkeypatch.setattr(bot, "skip_count", 0)
+    rejected = set()
+    assert bot.skip_unwanted_card("1", "Senior Developer", "Acme", rejected) is True
+    assert rejected == {"1"} and bot.skip_count == 1
 
 
-def test_remove_url_filters_removing_the_last_value_removes_the_filter(bot, monkeypatch):
-    monkeypatch.setattr(bot, "remove_url_filters", ["f_WT=2"], raising=False)
-    params = {"f_WT": "2"}
-    bot._remove_url_filters(params)
-    assert params == {}
+# ------------------------- cycling the date filter -------------------------
+@pytest.mark.parametrize("stop, expected", [
+    (True, ["Past month", "Past week", "Past 24 hours", "Past 24 hours"]),      # used to jump straight to 24 hours
+    (False, ["Past month", "Past week", "Past 24 hours", "Any time"]),
+])
+def test_date_filter_narrows_one_step_per_round(bot, monkeypatch, stop, expected):
+    monkeypatch.setattr(bot, "stop_date_cycle_at_24hr", stop)
+    current, seen = "", []                  # "" (not set) used to raise ValueError
+    for _ in range(4):
+        current = bot.next_date_posted(current)
+        seen.append(current)
+    assert seen == expected
+
+
+# ---------------- gender, ethnicity, veteran and disability ----------------
+RACES = ["Select an option", "Hispanic or Latino", "White (Not Hispanic or Latino)", "Asian (Not Hispanic or Latino)",
+         "Native Hawaiian or Other Pacific Islander", "Two or more races", "I prefer not to answer"]
+
+@pytest.mark.parametrize("mine, label, options, expected", [
+    ("Asian", "race/ethnicity", RACES, "Asian (Not Hispanic or Latino)"),
+    ("White", "what is your race?", RACES, "White (Not Hispanic or Latino)"),
+    ("Hispanic/Latino", "ethnicity", RACES, "Hispanic or Latino"),
+    ("Other", "ethnicity", RACES, None),                                 # not "Other Pacific Islander"
+    ("Asian", "are you hispanic or latino?", ["Yes", "No"], "No"),
+    ("Hispanic/Latino", "are you hispanic or latino?", ["Yes", "No"], "Yes"),
+    ("Decline", "ethnicity", RACES, "Decline"),                          # mapped to "prefer not" by match_answer_to_option
+    ("", "ethnicity", RACES, None),
+    ("Asian", "which city do you live in?", [], None),
+    ("Asian", "what is your sexual orientation?", ["Straight", "Gay"], None),
+])
+def test_ethnicity_setting_is_used(bot, monkeypatch, mine, label, options, expected):
+    monkeypatch.setattr(bot, "ethnicity", mine)
+    assert bot.personal_status_answer(label, options) == expected
+
+
+def test_blank_personal_answers_stay_unanswered(bot, monkeypatch):
+    for name in ("gender", "veteran_status", "disability_status"): monkeypatch.setattr(bot, name, "")
+    assert [bot.personal_status_answer(q, ["Yes", "No"]) for q in ("gender", "veteran status", "disability status")] == [None] * 3
+
+
+def test_experience_above_twelve_years_does_not_raise(bot):
+    assert bot.extract_years_of_experience("With 50 years of history in retail") == 0
+
+
+# --------------------- settings the panel allows must start the bot ---------------------
+def test_blank_optional_settings_pass_validation(monkeypatch):
+    from modules import validator
+    for name, value in {"username": "", "password": "", "ethnicity": "", "gender": "", "use_AI": False, "llm_api_url": "",
+                        "search_terms": [], "job_description": "Python role in Pune"}.items():
+        monkeypatch.setattr(validator, name, value)
+    validator.validate_personals(); validator.validate_search(); validator.validate_secrets()
+    monkeypatch.setattr(validator, "job_description", "")
+    with pytest.raises(ValueError): validator.validate_search()
+
+
+def test_waiting_for_sign_in_does_not_spin(monkeypatch):
+    import pyautogui
+    from modules import helpers
+    naps, checks = [], iter([False, False, False, True])
+    monkeypatch.setattr(pyautogui, "alert", lambda *a, **k: None)       # what a run from the panel has
+    monkeypatch.setattr(helpers, "sleep", naps.append)
+    helpers.manual_login_retry(lambda: next(checks))
+    assert naps == [5, 5, 5]

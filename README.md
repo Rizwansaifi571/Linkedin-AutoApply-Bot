@@ -38,7 +38,7 @@
 <td width="50%" valign="top">
 
 ### 🎯 &nbsp;Precision search
-Search by title, location, experience level, work setting, salary band, company and posting date. Jobs that don't fit your filters are skipped before they cost you time.
+Search by title, location, experience level, work setting, company and posting date. Jobs that don't fit your filters are skipped before they cost you time.
 
 </td>
 <td width="50%" valign="top">

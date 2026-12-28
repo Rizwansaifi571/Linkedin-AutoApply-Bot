@@ -22,7 +22,7 @@ import pathlib
 
 import logging
 
-from time import sleep
+from time import monotonic, sleep
 from random import randint
 from datetime import datetime, timedelta
 from logging.handlers import RotatingFileHandler
@@ -279,16 +279,24 @@ def manual_login_retry(is_logged_in: callable, limit: int = 2) -> None:
     Function to ask and validate manual login
     '''
     count = 0
+    deadline = monotonic() + 600
     while not is_logged_in():
         from pyautogui import alert
-        print_lg("Seems like you're not logged in!")
+        if count <= limit: print_lg("Seems like you're not logged in!")
         button = "Confirm Login"
         message = 'After you successfully Log In, please click "{}" button below.'.format(button)
         if count > limit:
             button = "Skip Confirmation"
             message = 'If you\'re seeing this message even after you logged in, Click "{}". Seems like auto login confirmation failed!'.format(button)
         count += 1
-        if alert(message, "Login Required", button) and count > limit: return
+        answer = alert(message, "Login Required", button)
+        if answer and count > limit: return
+        if answer is None:
+            # Started from the control panel: there is no dialog to press, so just wait. Asking
+            # again at once ran as fast as it could and filled the log.
+            if count == 1: print_lg("Please sign in to LinkedIn in the browser window. Waiting for up to 10 minutes...")
+            if monotonic() > deadline: raise RuntimeError("Nobody signed in to LinkedIn, so the bot stopped.")
+            sleep(5)
 
 
 

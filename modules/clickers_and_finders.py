@@ -13,7 +13,7 @@ version:    26.01.20.5.08
 '''
 
 from config.settings import click_gap, smooth_scroll
-from modules.helpers import buffer, human_type, logger, print_lg, sleep
+from modules.helpers import buffer, human_type, logger
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -89,52 +89,6 @@ def wait_xp_click(driver: WebDriver | WebElement, xpath: str, time: float=5.0, s
         logger.warning('Click Failed! Nothing visible matching "%s" (%s)', xpath, type(e).__name__)
         return False
 
-def multi_sel(driver: WebDriver, texts: list, time: float=5.0) -> None:
-    '''
-    - For each text in the `texts`, tries to find and click `span` element with that text.
-    - Will spend a max of `time` seconds in searching for each element.
-    '''
-    for text in texts:
-        wait_span_click(driver, text, time, False)
-        try:
-            button = wait_for_displayed(driver, text_xpath("span", text), time)
-            scroll_to_view(driver, button)
-            button.click()
-            buffer(click_gap)
-        except Exception as e:
-            logger.warning("Click Failed! Didn't find '%s' (%s)", text, type(e).__name__)
-
-def multi_sel_noWait(driver: WebDriver, texts: list, actions: ActionChains = None) -> None:
-    '''
-    - For each text in the `texts`, tries to find and click `span` element with that class.
-    - If `actions` is provided, bot tries to search and Add the `text` to this filters list section.
-    - Won't wait to search for each element, assumes that element is rendered.
-    '''
-    for text in texts:
-        try:
-            button = pick_first_displayed(driver.find_elements(By.XPATH, text_xpath("span", text)))
-            if not button: raise NoSuchElementException(f'No visible span matching "{text}"')
-            scroll_to_view(driver, button)
-            button.click()
-            buffer(click_gap)
-        except Exception as e:
-            if actions: company_search_click(driver,actions,text)
-            else:   logger.warning("Click Failed! Didn't find '%s' (%s)", text, type(e).__name__)
-
-def boolean_button_click(driver: WebDriver, actions: ActionChains, text: str) -> None:
-    '''
-    Tries to click on the boolean button with the given `text` text.
-    '''
-    try:
-        list_container = driver.find_element(By.XPATH, text_xpath("h3", text) + '/ancestor::fieldset')
-        # The switch input itself is often visually hidden by design, so don't filter it on displayed.
-        button = list_container.find_element(By.XPATH, './/input[@role="switch"]')
-        scroll_to_view(driver, button)
-        actions.move_to_element(button).click().perform()
-        buffer(click_gap)
-    except Exception as e:
-        logger.warning("Click Failed! Didn't find '%s' (%s)", text, type(e).__name__)
-
 # Find functions
 def find_by_class(driver: WebDriver, class_name: str, time: float=5.0) -> WebElement | Exception:
     '''
@@ -193,27 +147,3 @@ def try_find_by_classes(driver: WebDriver, classes: list[str]) -> WebElement | V
         except NoSuchElementException: pass
         except Exception as e:  logger.warning('Failed to find element with class "%s"! %s', cla, e)
     raise ValueError("Failed to find an element with given classes")
-
-def company_search_click(driver: WebDriver, actions: ActionChains, companyName: str) -> None:
-    '''
-    Tries to search and Add the company to company filters list.
-    '''
-    wait_span_click(driver,"Add a company",1)
-    search = driver.find_element(By.XPATH,"(.//input[@placeholder='Add a company'])[1]")
-    search.send_keys(Keys.CONTROL + "a")
-    human_type(search, companyName)
-    buffer(3)
-    actions.send_keys(Keys.DOWN).perform()
-    actions.send_keys(Keys.ENTER).perform()
-    print_lg(f'Tried searching and adding "{companyName}"')
-
-def text_input(actions: ActionChains, textInputEle: WebElement | bool, value: str, textFieldName: str = "Text") -> None | Exception:
-    if textInputEle:
-        sleep(1)
-        # actions.key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
-        textInputEle.clear()
-        human_type(textInputEle, value.strip())
-        sleep(2)
-        actions.send_keys(Keys.ENTER).perform()
-    else:
-        logger.warning('%s input was not given!', textFieldName)

@@ -159,3 +159,34 @@ def test_other_websites_are_refused(client, monkeypatch, headers):
 def test_the_panel_itself_is_allowed(client, host):
     for headers in ({"Host": host}, {"Host": host, "Origin": "http://" + host}):
         assert client.get("/api/config", headers=headers).status_code == 200
+
+
+# --- numbers the bot would refuse, and the search preview ----------------------------------
+@pytest.mark.parametrize("section, key, value", [
+    ("questions", "desired_salary", 3.5), ("questions", "notice_period", -1), ("search", "switch_number", 0), ("search", "current_experience", "nan"),
+])
+def test_numbers_that_would_stop_the_bot_are_not_saved(client, tmp_path, monkeypatch, section, key, value):
+    import app
+    path = tmp_path / "user_config.json"
+    monkeypatch.setattr(app, "USER_CONFIG_PATH", str(path))
+    monkeypatch.setattr(app._overrides, "USER_CONFIG_PATH", str(path))
+    resp = client.post("/api/config", json={section: {key: value}})
+    assert resp.status_code == 400 and resp.get_json()["key"] == key
+    assert not path.exists()
+
+
+def test_search_preview_shows_unsaved_choices(client):
+    body = client.post("/api/search-preview", json={
+        "search_terms": ["Data Analyst"], "job_description": "", "search_location": "Germany", "on_site": ["Remote"],
+        "linkedin_filter_query": "f_AL=true", "remove_url_filters": [], "date_posted": "", "sort_by": "", "job_type": [], "experience_level": [],
+        "easy_apply_only": False, "companies": [], "industry": [], "current_experience": None}).get_json()
+    assert body["filters"] == ["Remote", "Easy Apply"] and body["replaced"] == ["easy_apply_only"]
+    assert body["searches"][0]["term"] == "Data Analyst" and "keywords=Data+Analyst+in+Germany" in body["searches"][0]["url"]
+    assert client.post("/api/search-preview", json=[]).status_code == 400
+
+
+@pytest.mark.parametrize("path, found", [("app.py", True), ("all resumes/no-such-file.pdf", False), ("", False)])
+def test_status_tells_whether_the_resume_file_exists(client, monkeypatch, path, found):
+    import app
+    monkeypatch.setattr(app, "_effective_config", lambda: {"questions": {"default_resume_path": path}})
+    assert client.get("/api/status").get_json()["resume_found"] is found

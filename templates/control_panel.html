@@ -87,6 +87,12 @@
         .changed > .name::after, .changed .row .name::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--bar); vertical-align: 1px; }
         .field > .help { margin-bottom: auto; padding-bottom: 9px; }   /* keeps inputs in one row level */
         .help { margin: 2px 0 9px; color: var(--soft); font-size: 14px; max-width: 72ch; }
+        #asked { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 16px 0 0; padding: 0; }
+        #asked li { padding: 5px 12px; border-radius: 10px; background: var(--mint-bg); color: var(--mint); font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+        #asked li.none { background: var(--raised); color: var(--soft); }
+        #searches { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 16px 0 0; }
+        #searches a { display: inline-block; padding: 4px 0; font-weight: 650; }
+        #replaced { margin: 18px 0 0; }
         .field.off { opacity: .5; }
         .field.off * { cursor: not-allowed; }
         .error { margin: 6px 0 0; color: var(--red); font-weight: 650; font-size: 14px; }
@@ -322,7 +328,7 @@
                     ['Kind of job', '', ['experience_level', 'job_type', 'current_experience', 'easy_apply_only']],
                     ['Extra LinkedIn filters', '', ['linkedin_filter_query']]] },
                 'Filters': { icon: 'funnel', intro: 'Which of the jobs it finds should be skipped.', groups: [
-                    ['Words to watch for', '', ['bad_words', 'about_company_bad_words', 'about_company_good_words']],
+                    ['Words to watch for', '', ['title_bad_words', 'bad_words', 'about_company_bad_words', 'about_company_good_words']],
                     ['Visa sponsorship', '', ['skip_non_sponsoring_jobs', 'skip_jobs_without_sponsorship', 'sponsorship_offered_phrases', 'sponsorship_unavailable_phrases']]] },
                 'Networking': { icon: 'people', intro: 'Reach the hiring team right after you apply.', groups: [
                     ['Connection requests', '', ['connect_hr', 'connect_request_message', 'connect_without_note', 'max_connect_requests_per_day']],
@@ -331,10 +337,10 @@
                     ['While running', '', ['run_non_stop', 'run_in_background']],
                     ['Difficult questions', '', ['fallback_yes_and_1', 'pause_at_failed_question', 'pause_before_submit']]] }
             };
-            // The only values LinkedIn accepts for these (see modules/validator.py).
+            // The choices LinkedIn offers (see modules/job_search.py).
             var CHOICES = {
-                experience_level: ['Internship', 'Entry level', 'Associate', 'Mid-Senior level', 'Director', 'Executive'],
-                job_type: ['Full-time', 'Part-time', 'Contract', 'Temporary', 'Volunteer', 'Internship', 'Other'],
+                experience_level: ['Entry level', 'Senior', 'Manager', 'Director', 'Executive'],
+                job_type: ['Full-time', 'Part-time', 'Contract', 'Internship', 'Volunteer'],
                 on_site: ['On-site', 'Remote', 'Hybrid']
             };
             var WIDE = ['default_resume_path', 'linkedin_filter_query', 'llm_api_url'];
@@ -521,7 +527,7 @@
                 return box;
             }
             function buildPages() {
-                var panels = $('panels'); panels.textContent = ''; FIELDS = {};
+                var panels = $('panels'); panels.textContent = ''; FIELDS = {}; drawPreview.last = null;
                 SCHEMA.forEach(function (section) {
                     var look = PAGES[section.section] || { intro: '', groups: [] }, placed = {}, byKey = {};
                     var panel = panels.appendChild(el('section', 'panel')), head = panel.appendChild(el('header'));
@@ -535,6 +541,7 @@
                         grid = box.appendChild(el('div', 'fields'));
                         fields.forEach(function (f) { placed[f.key] = 1; grid.appendChild(buildField(f)); });
                     }
+                    if (section.section === 'Search') panel.appendChild(previewCard());
                     look.groups.forEach(function (g) { card(g[0], g[1], g[2].map(function (k) { return byKey[k]; }).filter(Boolean)); });
                     card('Other', '', section.fields.filter(function (f) { return !placed[f.key] && !f.advanced; }));
                     var rest = section.fields.filter(function (f) { return !placed[f.key]; });
@@ -547,6 +554,39 @@
                 });
                 Object.keys(FIELDS).forEach(function (k) { FIELDS[k].start = JSON.stringify(FIELDS[k].read()); });
                 refresh();
+            }
+            // ---- what LinkedIn will be asked, for the choices on the page (saved or not) ----
+            function previewCard() {
+                var box = el('div', 'card'), warning = el('div', 'banner');
+                box.appendChild(el('h2', '', 'What LinkedIn will search'));
+                box.appendChild(el('p', '', 'The filters that are really used. Open a search to see the same jobs the bot will see.'));
+                box.appendChild(el('ul')).id = 'asked'; box.appendChild(el('div')).id = 'searches';
+                warning.id = 'replaced'; warning.hidden = true; warning.appendChild(el('span'));
+                warning.appendChild(button('btn quiet', 'Clear the pasted filters', function () {
+                    var input = FIELDS.linkedin_filter_query.main; input.value = ''; changedEvent(input);
+                }));
+                box.appendChild(warning);
+                return box;
+            }
+            function drawPreview() {
+                var values = {}; Object.keys(FIELDS).forEach(function (k) { if (FIELDS[k].field.config_module === 'search') values[k] = FIELDS[k].read(); });
+                var body = JSON.stringify(values);
+                if (body === drawPreview.last) return;
+                drawPreview.last = body; clearTimeout(drawPreview.timer);
+                drawPreview.timer = setTimeout(function () {
+                    getJson('/api/search-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body }).then(function (r) {
+                        if (!r.ok || body !== drawPreview.last) return;      // a newer change is on its way
+                        var asked = $('asked'), links = $('searches'); asked.textContent = ''; links.textContent = '';
+                        r.body.filters.forEach(function (name) { asked.appendChild(el('li', '', name)); });
+                        if (!r.body.filters.length) asked.appendChild(el('li', 'none', 'No filters'));
+                        r.body.searches.forEach(function (s) {
+                            var a = links.appendChild(el('a', '', s.term)); a.href = s.url; a.target = '_blank'; a.rel = 'noopener';
+                            a.setAttribute('aria-label', 'Open the search for ' + s.term + ' on LinkedIn');
+                        });
+                        $('replaced').hidden = !r.body.replaced.length;
+                        $('replaced').firstChild.textContent = 'Your pasted LinkedIn URL filters are used instead of what you pick for ' + r.body.replaced.map(function (k) { return FIELDS[k].field.label; }).join(', ') + '.';
+                    }).catch(function () { drawPreview.last = null; });
+                }, 250);
             }
             function buildNav() {
                 [['Run', 'run']].concat(SCHEMA.map(function (s) { return [s.section, (PAGES[s.section] || {}).icon || 'sliders']; })).forEach(function (item) {
@@ -601,6 +641,7 @@
                     if (f.refresh) f.refresh();
                 });
                 SCHEMA.forEach(function (s) { var n = slug(s.section); mark(n, pages[n] && 'changed', 'has unsaved changes'); });
+                drawPreview();
                 $('savebar').hidden = !changed.length;
                 $('saveText').textContent = plural(changed.length, 'unsaved change');
             }
@@ -616,6 +657,7 @@
                 if (wrong.length) { goTo(wrong[0]); return Promise.resolve(false); }
                 $('save').disabled = true; $('save').textContent = 'Saving…';
                 return getJson('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(function (r) {
+                    if (!r.ok && FIELDS[r.body.key]) { setError(r.body.key, r.body.error); goTo(r.body.key); return false; }
                     if (!r.ok) throw new Error(r.body.error || 'unknown error');
                     Object.keys(values).forEach(function (k) {
                         var module = FIELDS[k].field.config_module; (CONFIG[module] = CONFIG[module] || {})[k] = values[k];
@@ -647,7 +689,7 @@
             }
 
             // ---- run page ----
-            var running = false, outreach = false, offline = false, offset = 0, asking = false, run = 0, partial = '', tally, events, activity;
+            var running = false, outreach = false, resumeFound = true, offline = false, offset = 0, asking = false, run = 0, partial = '', tally, events, activity;
             function resetLog() { run++; offset = 0; partial = ''; tally = { applied: 0, failed: 0, contacted: 0 }; events = []; activity = ''; $('log').textContent = ''; drawFeed(); }
 
             // Turns the lines runAiBot.py prints into something readable.
@@ -706,6 +748,7 @@
             function poll() {
                 return getJson('/api/status').then(function (r) {
                     var was = running; running = r.body.running; outreach = r.body.kind === 'outreach'; offline = false; drawStatus();
+                    if (resumeFound !== r.body.resume_found) { resumeFound = r.body.resume_found; buildChecks(); }
                     if (was && !running) loadTotals();
                     if (page === 'run') readLog();
                 }).catch(function () { offline = true; drawStatus(); });
@@ -722,11 +765,12 @@
             function buildChecks() {
                 $('checks').textContent = '';
                 [['Your name', 'first_name'], ['Phone number', 'phone_number'], ['Resume', 'default_resume_path'], ['Search terms', 'search_terms', 'job_description']].forEach(function (c) {
-                    var done = c.slice(1).some(function (k) { var f = FIELDS[k], v = f && saved(f.field.config_module, k); return Array.isArray(v) ? v.length : text(v).trim(); });
+                    var done = c.slice(1).some(function (k) { var f = FIELDS[k], v = f && saved(f.field.config_module, k); return Array.isArray(v) ? v.length : text(v).trim(); }), problem = done ? '' : ' is missing';
+                    if (done && c[1] === 'default_resume_path' && !resumeFound) { done = false; problem = ' file not found, so your last resume on LinkedIn is used'; }
                     var li = $('checks').appendChild(el('li')), line = li.appendChild(el('a')); line.href = '#';
                     line.addEventListener('click', function (e) { e.preventDefault(); goTo(c[1]); });
                     var dot = line.appendChild(el('span', done ? 'mint' : 'red')); dot.appendChild(icon(done ? 'check' : 'alert'));
-                    line.appendChild(document.createTextNode(c[0] + (done ? '' : ' is missing')));
+                    line.appendChild(document.createTextNode(c[0] + problem));
                 });
             }
             function askStart() {

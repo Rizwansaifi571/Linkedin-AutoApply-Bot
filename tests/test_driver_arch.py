@@ -65,12 +65,16 @@ def test_selenium_manager_returning_junk_returns_none(monkeypatch):
 
 
 def test_chrome_major_version_is_detected_from_installed_browser(monkeypatch, tmp_path):
-    chrome = tmp_path / "chrome.exe"
+    chrome = tmp_path / "Google" / "Chrome" / "Application" / "chrome.exe"
+    chrome.parent.mkdir(parents=True)
     chrome.write_bytes(b"placeholder")
     monkeypatch.setattr(oc.shutil, "which", lambda name: None)
     monkeypatch.setenv("PROGRAMFILES", str(tmp_path))
     monkeypatch.setenv("PROGRAMFILES(X86)", "")
     monkeypatch.setenv("LOCALAPPDATA", "")
+    if sys.platform == "win32":     # the registry of the real Chrome is asked first
+        import winreg
+        monkeypatch.setattr(winreg, "OpenKey", mock.Mock(side_effect=OSError))
     run = mock.Mock(return_value=mock.Mock(stdout="Google Chrome 153.0.8010.54", returncode=0))
     monkeypatch.setattr(oc.subprocess, "run", run)
 

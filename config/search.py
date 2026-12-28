@@ -32,11 +32,8 @@ linkedin_filter_query = ""
 
 # Filters to REMOVE from the search URL, whatever the options above or the pasted query put there.
 # "f_WT" drops the whole work-type filter; "f_WT=2" drops only Remote and keeps On-site/Hybrid.
-# Eg: ["f_WT=2"]   Other keys: f_TPR (date), f_AL (Easy Apply), f_E (experience), f_JT (job type), f_SAL (salary)
+# Eg: ["f_WT=2"]   Other keys: f_TPR (date), f_AL (Easy Apply), f_E (experience), f_JT (job type), f_SAL (the last three together)
 remove_url_filters = []            # A list of URL parameter names, or "name=value" pairs
-
-# Open LinkedIn's "All filters" dialog instead of putting the filters in the URL? (Slower and less reliable)
-apply_filters_in_browser = False   # True or False, Note: True or False are case-sensitive
 
 # After how many number of applications in current search should the bot switch to next search? 
 switch_number = 30                 # Only numbers greater than 0... Don't put in quotes
@@ -64,34 +61,19 @@ This is below format: QUESTION = VALID_ANSWER
 
 sort_by = ""                       # "Most recent", "Most relevant" or ("" to not select) 
 date_posted = "Past week"         # "Any time", "Past month", "Past week", "Past 24 hours" or ("" to not select)
-salary = ""                        # "$40,000+", "$60,000+", "$80,000+", "$100,000+", "$120,000+", "$140,000+", "$160,000+", "$180,000+", "$200,000+"
 
 easy_apply_only = True             # True or False, Note: True or False are case-sensitive
 
-experience_level = []              # (multiple select) "Internship", "Entry level", "Associate", "Mid-Senior level", "Director", "Executive"
-job_type = []                      # (multiple select) "Full-time", "Part-time", "Contract", "Temporary", "Volunteer", "Internship", "Other"
+experience_level = []              # (multiple select) "Entry level", "Senior", "Manager", "Director", "Executive"
+job_type = []                      # (multiple select) "Full-time", "Part-time", "Contract", "Internship", "Volunteer"
 on_site = []                       # (multiple select) "On-site", "Remote", "Hybrid"
 
-companies = []                     # (dynamic multiple select) make sure the name you type in list exactly matches with the company name you're looking for, including capitals. 
-                                   # Eg: "7-eleven", "Google","X, the moonshot factory","YouTube","CapitalG","Adometry (acquired by Google)","Meta","Apple","Byte Dance","Netflix", "Snowflake","Mineral.ai","Microsoft","JP Morgan","Barclays","Visa","American Express", "Snap Inc", "JPMorgan Chase & Co.", "Tata Consultancy Services", "Recruiting from Scratch", "Epic", and so on...
-location = []                      # (dynamic multiple select)
-industry = []                      # (dynamic multiple select)
-job_function = []                  # (dynamic multiple select)
-job_titles = []                    # (dynamic multiple select)
-benefits = []                      # (dynamic multiple select)
-commitments = []                   # (dynamic multiple select)
+companies = []                     # (dynamic multiple select) apply only at these companies. Eg: "Google", "Capgemini", "JPMorgan Chase & Co."
+industry = []                      # (dynamic multiple select) Eg: "healthcare", "banking"
 
 under_10_applicants = False        # True or False, Note: True or False are case-sensitive
 in_your_network = False            # True or False, Note: True or False are case-sensitive
-fair_chance_employer = False       # True or False, Note: True or False are case-sensitive
-
-
-## >>>>>>>>>>> RELATED SETTING <<<<<<<<<<<
-
-# Pause after applying filters to let you modify the search results and filters?
-pause_after_filters = True         # True or False, Note: True or False are case-sensitive
-
-##
+verified_jobs_only = False         # True or False, Note: True or False are case-sensitive
 
 
 
@@ -103,6 +85,9 @@ about_company_bad_words = ["Crossover"]       # (dynamic multiple search) or lea
 
 # Skip checking for `about_company_bad_words` for these companies if they have these good words in their 'About Company' section... [Exceptions, For example, I want to apply to "Robert Half" although it's a staffing company]
 about_company_good_words = []      # (dynamic multiple search) or leave empty as []. Ex: ["Robert Half", "Dice"]
+
+# Skip a job when its TITLE contains one of these words. Better than `bad_words` for seniority: many junior jobs mention "senior engineers" in the description.
+title_bad_words = []               # (dynamic multiple search) or leave empty as []. Case Insensitive. Ex: ["Senior", "Lead", "Manager"]
 
 # Avoid applying to these companies if they have these bad words in their 'Job Description' section...  (In development)
 bad_words = ["US Citizen","USA Citizen","No C2C", "No Corp2Corp", ".NET", "Embedded Programming", "PHP", "Ruby", "CNC"]                     # (dynamic multiple search) or leave empty as []. Case Insensitive. Ex: ["word_1", "phrase 1", "word word", "polygraph", "US Citizenship", "Security Clearance"]

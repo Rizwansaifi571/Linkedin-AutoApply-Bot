@@ -20,7 +20,6 @@ import csv
 import re
 import time
 import pyautogui
-from urllib.parse import parse_qsl, urlencode
 from difflib import SequenceMatcher
 
 # The control panel pipes stdout to a file in Windows' default code page, which cannot hold
@@ -53,7 +52,7 @@ from modules.open_chrome import *
 from modules.helpers import *
 from modules.clickers_and_finders import *
 from modules.validator import validate_config
-from modules import outreach
+from modules import job_search, outreach
 
 if use_AI:
     from modules.ai.connections import create_ai_client, extract_skills, answer_question, close_ai_client, reset_ai_availability
@@ -77,7 +76,6 @@ interactive_session = not run_in_background and bool(getattr(sys.stdout, "isatty
 if not interactive_session:
     pause_at_failed_question = False
     pause_before_submit = False
-    pause_after_filters = False
     def _suppressed_dialog(text: str = "", title: str = "", *args, **kwargs) -> None:
         print_lg(f'[Dialog suppressed, non-interactive run] {title}: {text}')
         return None
@@ -301,7 +299,7 @@ def login_LN() -> None:
     '''
     # Find the username and password fields and fill them with user credentials
     driver.get("https://www.linkedin.com/login")
-    if username == "username@example.com" and password == "example_password":
+    if not username or not password or (username == "username@example.com" and password == "example_password"):
         pyautogui.alert("User did not configure username and password in secrets.py, hence can't login automatically! Please login manually!", "Login Manually","Okay")
         print_lg("User did not configure username and password in secrets.py, hence can't login automatically! Please login manually!")
         manual_login_retry(is_logged_in_LN, 2)
@@ -352,109 +350,6 @@ def get_applied_job_ids() -> set[str]:
     except FileNotFoundError:
         print_lg(f"The CSV file '{file_name}' does not exist.")
     return job_ids
-
-
-
-def set_search_location() -> None:
-    '''
-    Function to set search location
-    '''
-    if search_location.strip():
-        try:
-            print_lg(f'Setting search location as: "{search_location.strip()}"')
-            # LinkedIn changed this field a few times ("City, state, or zip code",
-            # then "Search location"). Prefer any visible enabled location input.
-            location_inputs = driver.find_elements(By.XPATH, (
-                "//input[not(@disabled) and not(@aria-hidden='true') and ("
-                "contains(translate(@aria-label, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'location') or "
-                "contains(translate(@placeholder, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'location') or "
-                "contains(translate(@aria-label, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'city, state')"
-                ")]"))
-            search_location_ele = next((item for item in location_inputs if item.is_displayed()), False)
-            text_input(actions, search_location_ele, search_location, "Search Location")
-        except ElementNotInteractableException:
-            try_xp(driver, ".//label[@class='jobs-search-box__input-icon jobs-search-box__keywords-label']")
-            actions.send_keys(Keys.TAB, Keys.TAB).perform()
-            actions.key_down(Keys.CONTROL).send_keys("a").key_up(Keys.CONTROL).perform()
-            human_type(actions, search_location.strip())
-            sleep(2)
-            actions.send_keys(Keys.ENTER).perform()
-            try_xp(driver, ".//button[@aria-label='Cancel']")
-        except Exception as e:
-            try_xp(driver, ".//button[@aria-label='Cancel']")
-            logger.warning("Failed to update search location, continuing with default location! %s", e)
-
-
-def recommended_filter_wait(gap: int) -> int:
-    '''Pause between filter sections; only skipped when the user asked for no click gap at all.'''
-    return 0 if gap < 1 else 1
-
-
-def apply_filters() -> None:
-    '''
-    Function to apply job search filters
-    '''
-    set_search_location()
-
-    try:
-        recommended_wait = recommended_filter_wait(click_gap)
-
-        # LinkedIn now renders the button with an aria label in some layouts and
-        # as text in others.  Either is valid; only a visible, clickable button
-        # should be used because hidden responsive copies are also in the DOM.
-        all_filters_xpath = ("//button[not(@disabled) and (normalize-space(.)='All filters' or "
-                            "contains(translate(@aria-label, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'all filters'))]")
-        all_filters = wait.until(lambda d: pick_first_displayed(d.find_elements(By.XPATH, all_filters_xpath)))
-        all_filters.click()
-        buffer(recommended_wait)
-
-        wait_span_click(driver, sort_by)
-        wait_span_click(driver, date_posted)
-        buffer(recommended_wait)
-
-        multi_sel_noWait(driver, experience_level) 
-        multi_sel_noWait(driver, companies, actions)
-        if experience_level or companies: buffer(recommended_wait)
-
-        multi_sel_noWait(driver, job_type)
-        multi_sel_noWait(driver, on_site)
-        if job_type or on_site: buffer(recommended_wait)
-
-        if easy_apply_only: boolean_button_click(driver, actions, "Easy Apply")
-        
-        multi_sel_noWait(driver, location)
-        multi_sel_noWait(driver, industry)
-        if location or industry: buffer(recommended_wait)
-
-        multi_sel_noWait(driver, job_function)
-        multi_sel_noWait(driver, job_titles)
-        if job_function or job_titles: buffer(recommended_wait)
-
-        if under_10_applicants: boolean_button_click(driver, actions, "Under 10 applicants")
-        if in_your_network: boolean_button_click(driver, actions, "In your network")
-        if fair_chance_employer: boolean_button_click(driver, actions, "Fair Chance Employer")
-
-        wait_span_click(driver, salary)
-        buffer(recommended_wait)
-        
-        multi_sel_noWait(driver, benefits)
-        multi_sel_noWait(driver, commitments)
-        if benefits or commitments: buffer(recommended_wait)
-
-        show_results_xpath = ("//button[contains(translate(@aria-label, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), "
-                              "'apply current filters to show') or normalize-space(.)='Show results']")
-        show_results_button: WebElement = wait.until(lambda d: pick_first_displayed(d.find_elements(By.XPATH, show_results_xpath)))
-        show_results_button.click()
-        buffer(3)   # let the results reload settle before anything reads the list
-
-        global pause_after_filters
-        if pause_after_filters and "Turn off Pause after search" == pyautogui.confirm("These are your configured search results and filter. It is safe to change them while this dialog is open, any changes later could result in errors and skipping this search run.", "Please check your results", ["Turn off Pause after search", "Look's good, Continue"]):
-            pause_after_filters = False
-
-    except Exception as e:
-        logger.warning("Setting the preferences failed!")
-        pyautogui.confirm(f"Faced error while applying filters. Please make sure correct filters are selected, click on show results and click on any button of this dialog, I know it sucks. Can't turn off Pause after search when error occurs! ERROR: {e}", ["Doesn't look good, but Continue XD", "Look's good, Continue"])
-        # print_lg(e)
 
 
 
@@ -550,6 +445,8 @@ def get_job_main_details(job: WebElement, blacklisted_companies: set, rejected_j
             skip = True
             print_lg(f'Already applied to "{title} | {company}" job. Job ID: {job_id}!')
     except: pass
+    if not skip and unwanted_card(title, company):
+        skip = skip_unwanted_card(job_id, title, company, rejected_jobs)
     try:
         if not skip: job_details_button.click()
     except ElementClickInterceptedException:
@@ -604,6 +501,22 @@ DETAILS_DIAGNOSTICS_JS = r"""
     });"""
 
 
+def unwanted_card(title: str, company: str) -> str | None:
+    '''Why this result should be skipped without opening it, else None.'''
+    word = find_bad_word(title, title_bad_words)
+    if word: return f'the title contains "{word}"'
+    if not job_search.company_wanted(company, companies): return "not one of the companies you want"
+    return None
+
+
+def skip_unwanted_card(job_id: str, title: str, company: str, rejected_jobs: set) -> bool:
+    global skip_count
+    print_lg(f'Skipping "{title} | {company}" job: {unwanted_card(title, company)}. Job ID: {job_id}!')
+    rejected_jobs.add(job_id)       # so it is counted once, even when the list is read again
+    skip_count += 1
+    return True
+
+
 def get_new_card_details(card: WebElement, blacklisted_companies: set, rejected_jobs: set) -> tuple[str, str, str, str, str, bool]:
     '''
     `get_job_main_details` for the current search-results card: a div[role=button] whose
@@ -629,6 +542,8 @@ def get_new_card_details(card: WebElement, blacklisted_companies: set, rejected_
     elif any(line == "Applied" or line.startswith("Applied ") for line in lines):
         print_lg(f'Already applied to "{title} | {company}" job. Job ID: {job_id}!')
         skip = True
+    elif unwanted_card(title, company):
+        skip = skip_unwanted_card(job_id, title, company, rejected_jobs)
     if not skip:
         loaded = False
         for attempt in range(2):
@@ -801,36 +716,61 @@ def match_eeo_option(question: str, answer: str | None, option_texts: list[str])
     return None
 
 
+def personal_status_answer(label: str, option_texts: list[str]) -> str | None:
+    '''
+    The configured gender, ethnicity, veteran or disability answer when `label` asks for it,
+    else None. One function for dropdowns and radio buttons, so both know all four.
+    '''
+    if label_has(label, 'veteran', 'protected'): return veteran_status or None
+    if label_has(label, 'disability', 'disabled', 'handicapped'): return disability_status or None
+    if label_has(label, 'gender', 'sex'): return gender or None
+    if not ethnicity or not label_has(label, 'race', 'races', 'racial', 'ethnicity', 'ethnicities', 'ethnic', 'hispanic', 'latino'): return None
+    if find_bad_word(ethnicity, decline_terms): return ethnicity
+    if any(option.strip().lower() == 'yes' for option in option_texts):     # "Are you Hispanic or Latino?"
+        return ('Yes' if ethnicity == 'Hispanic/Latino' else 'No') if label_has(label, 'hispanic', 'latino') else None
+    for option in option_texts:
+        words = option.strip().lower()
+        if ethnicity == 'Other': found = words.startswith(('other', 'some other'))
+        # "White (Not Hispanic or Latino)" is not the Hispanic option.
+        elif ethnicity == 'Hispanic/Latino': found = words.startswith(('hispanic', 'latino', 'latina', 'latinx'))
+        else: found = find_bad_word(option, [ethnicity]) is not None
+        if found: return option
+    return None
+
+
 # Function to check for Blacklisted words in About Company
 class BlacklistedCompany(ValueError):
     '''About Company contains one of `about_company_bad_words`.'''
 
 
-def find_job_top_card(job_id: str) -> WebElement:
-    '''The detail pane's header (title, location, "posted ... ago"), old or new layout.'''
-    try:
-        return try_find_by_classes(driver, ["job-details-jobs-unified-top-card__primary-description-container","job-details-jobs-unified-top-card__primary-description","jobs-unified-top-card__primary-description","jobs-details__main-content"])
-    except ValueError:
-        # Current layout: the nearest ancestor of "About the job" that also holds the header.
-        return driver.find_element(By.XPATH,
-            "//*[starts-with(@componentkey, 'JobDetails_AboutTheJob')]/ancestor::*[.//p[contains(., ' ago')]][1]")
+def read_posted_text() -> str | None:
+    '''"Reposted 2 weeks ago" from the open job's header ("India · Reposted 2 weeks ago · 40 applicants"),
+    never from the list of results, where every card has such a line too.'''
+    return driver.execute_script(r"""
+        const ago = /(Reposted\s+)?\d+\s+(second|minute|hour|day|week|month|year)s?\s+ago/i;
+        for (const e of document.querySelectorAll('p, span, div.job-details-jobs-unified-top-card__primary-description-container')) {
+            if (e.closest("[componentkey^='job-card-component-ref-'], [data-occludable-job-id]")) continue;
+            const text = e.textContent, found = text.length < 300 && text.includes('·') && text.match(ago);
+            if (found) return found[0];
+        }
+        return null;""")
 
 
 def find_about_company(job_id: str) -> WebElement:
-    try:
-        return find_by_class(driver, "jobs-company__box", 1)
-    except TimeoutException:
-        return driver.find_element(By.CSS_SELECTOR, "[componentkey^='JobDetails_AboutTheCompany']")
+    '''The "About the company" section. It loads after the description, so wait for its text.'''
+    section = f"[componentkey='JobDetails_AboutTheCompany_{job_id}'], .jobs-company__box"
+    return WebDriverWait(driver, 6).until(lambda d: next(
+        (e for e in d.find_elements(By.CSS_SELECTOR, section) if (e.get_attribute("textContent") or "").strip()), None))
 
 
-def check_blacklist(rejected_jobs: set, job_id: str, company: str, blacklisted_companies: set) -> tuple[set, set, WebElement]:
+def check_blacklist(rejected_jobs: set, job_id: str, company: str, blacklisted_companies: set) -> tuple[set, set]:
     '''Raises `BlacklistedCompany` for a bad word; any other exception only means the
     section could not be read. A plain ValueError used to mean both, so every job whose
     top card had a new class name was skipped as "blacklisted".'''
-    jobs_top_card = find_job_top_card(job_id)
     about_company_org = find_about_company(job_id)
     scroll_to_view(driver, about_company_org)
-    about_company_org = about_company_org.text
+    # textContent also holds what is hidden behind "… more".
+    about_company_org = f'{company}\n{about_company_org.get_attribute("textContent")}'
     about_company = about_company_org.lower()
     skip_checking = False
     for word in about_company_good_words:
@@ -845,8 +785,7 @@ def check_blacklist(rejected_jobs: set, job_id: str, company: str, blacklisted_c
             blacklisted_companies.add(company)
             raise BlacklistedCompany(f'\n"{about_company_org}"\n\nContains "{word}".')
     buffer(click_gap)
-    scroll_to_view(driver, jobs_top_card)
-    return rejected_jobs, blacklisted_companies, jobs_top_card
+    return rejected_jobs, blacklisted_companies
 
 
 
@@ -857,7 +796,7 @@ def extract_years_of_experience(text: str) -> int:
     if len(matches) == 0: 
         print_lg(f'\n{text}\n\nCouldn\'t find experience requirement in About the Job!')
         return 0
-    return max([int(match) for match in matches if int(match) <= 12])
+    return max([int(match) for match in matches if int(match) <= 12], default=0)
 
 
 
@@ -1208,10 +1147,8 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                 elif label_has(label, 'email', 'phone'):
                     # The only options are the user's own addresses / numbers.
                     answer = prev_answer if prev_answer.strip() else next((o.text for o in select.options if o.text.strip()), None)
-                elif label_has(label, 'gender', 'sex', 'sexual orientation'):
-                    answer = gender
-                elif label_has(label, 'disability'):
-                    answer = disability_status
+                elif (status := personal_status_answer(label, optionsText)) is not None:
+                    answer = status
                 elif label_has(label, 'proficiency'):
                     answer = 'Professional'
                 elif label_has(label, 'location', 'city', 'state', 'country'):
@@ -1318,9 +1255,7 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
             if overwrite_previous_answers or prev_answer is None:
                 auth_answer = work_authorization_answer(label)
                 if auth_answer is not None: answer = auth_answer
-                elif label_has(label, 'veteran', 'protected'): answer = veteran_status
-                elif label_has(label, 'disability', 'handicapped'): 
-                    answer = disability_status
+                elif (status := personal_status_answer(label, option_texts)) is not None: answer = status
                 else: answer = answer_common_questions(label,answer)
                 bank_answer = answer_from_question_bank(question_text)
                 if bank_answer is not None:
@@ -1943,75 +1878,17 @@ def questions_are_stalled(previous_blocked: set | None) -> bool:
 
 
 
-_URL_DATE_POSTED = {"Past 24 hours": "r86400", "Past week": "r604800", "Past month": "r2592000"}
-_URL_SORT_BY = {"Most recent": "DD", "Most relevant": "R"}
-_URL_EXPERIENCE = {"Internship": "1", "Entry level": "2", "Associate": "3", "Mid-Senior level": "4", "Director": "5", "Executive": "6"}
-_URL_JOB_TYPE = {"Full-time": "F", "Part-time": "P", "Contract": "C", "Temporary": "T", "Volunteer": "V", "Internship": "I", "Other": "O"}
-_URL_ON_SITE = {"On-site": "1", "Remote": "2", "Hybrid": "3"}
-
-
-def _configured_url_filters() -> dict[str, str]:
-    '''LinkedIn URL parameters for the search options that have a URL form.'''
-    filters = {}
-    def multi(key: str, mapping: dict[str, str], values) -> None:
-        codes = [mapping[value] for value in (values or []) if value in mapping]
-        if codes: filters[key] = ",".join(codes)
-    if date_posted in _URL_DATE_POSTED: filters["f_TPR"] = _URL_DATE_POSTED[date_posted]
-    if sort_by in _URL_SORT_BY: filters["sortBy"] = _URL_SORT_BY[sort_by]
-    multi("f_E", _URL_EXPERIENCE, experience_level)
-    multi("f_JT", _URL_JOB_TYPE, job_type)
-    multi("f_WT", _URL_ON_SITE, on_site)
-    if easy_apply_only: filters["f_AL"] = "true"
-    if under_10_applicants: filters["f_EA"] = "true"
-    if in_your_network: filters["f_JIYN"] = "true"
-    return filters
-
-
-def _remove_url_filters(params: dict[str, str]) -> None:
-    '''
-    Drop the filters named in `remove_url_filters` from `params`. An entry is either a
-    parameter name ("f_WT": the whole filter) or "name=value" ("f_WT=2": just that value,
-    so Remote can go while On-site and Hybrid stay). Names are case-insensitive.
-    '''
-    for entry in globals().get("remove_url_filters", []) or []:
-        name, _, value = str(entry).strip().partition("=")
-        key = next((k for k in params if k.lower() == name.strip().lower()), None)
-        if key is None or key in ("keywords", "location", "geoId"): continue
-        if not value.strip():
-            del params[key]
-            continue
-        kept = [part for part in str(params[key]).replace("%2C", ",").split(",") if part != value.strip()]
-        if kept: params[key] = ",".join(kept)
-        else: del params[key]
-
-
-# Function to apply to jobs
 def _search_url(query: str) -> str:
-    '''Build a Jobs URL with the configured, stable URL filters for every term.'''
-    params = {"keywords": query}
-    # A country search is much more reliable when LinkedIn gets its geo id too.
-    # Keep arbitrary configured locations working through the readable location
-    # parameter; LinkedIn resolves it after the results page loads.
-    if search_location.strip():
-        params["location"] = search_location.strip()
-        if search_location.strip().casefold() == "india":
-            params["geoId"] = "102713980"
-        elif search_location.strip().casefold() == "united states":
-            params["geoId"] = "103644278"
-    # LinkedIn keeps the active filters in the URL. This is both quicker and
-    # more reliable than opening its frequently changing "All filters" modal.
-    # Accept a complete query string pasted from the browser, with or without
-    # a leading question mark. Pasted filters override the derived ones.
-    params.update(_configured_url_filters())
-    filter_query = str(globals().get("linkedin_filter_query", "")).strip().lstrip("?")
-    if filter_query:
-        for key, value in parse_qsl(filter_query, keep_blank_values=True):
-            if key not in {"keywords", "location", "geoId", "currentJobId", "origin", "referralSearchId"}:
-                params[key] = value
-    _remove_url_filters(params)
-    # This is the current Jobs route. The previous /jobs/search/ route can
-    # redirect slowly enough that the old five-second card wait expires.
-    return "https://www.linkedin.com/jobs/search-results/?" + urlencode(params)
+    '''The jobs URL for one search term, with every filter from the settings.'''
+    return job_search.search_url(query, globals())
+
+
+def next_date_posted(current: str) -> str:
+    '''`cycle_date_posted`: the next narrower date filter, then back to the widest unless `stop_date_cycle_at_24hr`.'''
+    options = ["Any time", "Past month", "Past week", "Past 24 hours"]
+    index = (options.index(current) if current in options else 0) + 1      # "" is the same as "Any time"
+    if index < len(options): return options[index]
+    return options[-1] if stop_date_cycle_at_24hr else options[0]
 
 
 def visible_job_results() -> list[WebElement]:
@@ -2118,10 +1995,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
         print_lg("\n________________________________________________________________________________________________________________________\n")
         print_lg(f'\n>>>> Now searching for "{searchTerm}" <<<<\n\n')
 
-        if globals().get("apply_filters_in_browser", False):
-            apply_filters()
-        else:
-            print_lg("Using configured LinkedIn URL filters; not opening the filter dialog.")
+        print_lg(f"LinkedIn filters: {', '.join(job_search.describe(globals())) or 'none'}")
 
         current_count = 0
         try:
@@ -2177,17 +2051,15 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                     questions_list = None
                     screenshot_name = "Not Available"
 
-                    jobs_top_card = None
                     try:
-                        rejected_jobs, blacklisted_companies, jobs_top_card = check_blacklist(rejected_jobs,job_id,company,blacklisted_companies)
+                        rejected_jobs, blacklisted_companies = check_blacklist(rejected_jobs,job_id,company,blacklisted_companies)
                     except BlacklistedCompany as e:
                         print_lg(e, 'Skipping this job!\n')
                         failed_job(job_id, job_link, resume, date_listed, "Found Blacklisted words in About Company", e, "Skipped", screenshot_name)
                         skip_count += 1
                         continue
                     except Exception as e:
-                        logger.warning("Failed to scroll to About Company!")
-                        # print_lg(e)
+                        logger.warning("Could not read About the company, so its words were not checked. (%s)", type(e).__name__)
 
 
 
@@ -2210,18 +2082,10 @@ def apply_to_jobs(search_terms: list[str]) -> None:
 
                     # Calculation of date posted
                     try:
-                        # try: time_posted_text = find_by_class(driver, "jobs-unified-top-card__posted-date", 2).text
-                        # except: 
-                        if jobs_top_card is None: jobs_top_card = find_job_top_card(job_id)
-                        time_posted_ele = jobs_top_card.find_element(By.XPATH, './/span[contains(normalize-space(), " ago")] | .//p[contains(normalize-space(), " ago")]')
-                        # The new header is one line: "India · 5 minutes ago · 1 applicant".
-                        time_posted_match = re.search(r'(Reposted\s+)?\d+\s+\w+\s+ago', time_posted_ele.text)
-                        time_posted_text = time_posted_match.group(0) if time_posted_match else time_posted_ele.text
-                        print("Time Posted: " + time_posted_text)
-                        if time_posted_text.__contains__("Reposted"):
-                            reposted = True
-                            time_posted_text = time_posted_text.replace("Reposted", "")
-                        date_listed = calculate_date_posted(time_posted_text.strip())
+                        time_posted_text = read_posted_text()
+                        if time_posted_text:
+                            reposted = time_posted_text.lower().startswith("reposted")
+                            date_listed = calculate_date_posted(time_posted_text)
                     except Exception as e:
                         logger.warning("Failed to calculate the date posted! %s", e)
 
@@ -2386,10 +2250,10 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                                         date_applied = datetime.now()
                                         wait_span_click(driver, "Done", 2)
                                     else:
+                                        # Whatever stopped the form, it was not sent: saving it as
+                                        # "Easy Applied" left jobs waiting that nobody could apply to.
                                         logger.warning("Since, Submit Application failed, discarding the job application...")
-                                        # if screenshot_name == "Not Available":  screenshot_name = screenshot(driver, job_id, "Failed to click Submit application")
-                                        # else:   screenshot_name = [screenshot_name, screenshot(driver, job_id, "Failed to click Submit application")]
-                                        if errored == "nose": discard_reason = "Failed to click Submit application 😑"
+                                        discard_reason = "Failed to click Submit application 😑"
                             # Outside the finally, so this only runs when no real exception is
                             # already on its way up - it can't destroy the genuine cause any more.
                             if discard_reason: raise Exception(discard_reason)
@@ -2541,9 +2405,8 @@ def main() -> None:
                 print_lg("Daily Easy Apply limit reached. Stopping the bot.")
                 break
             if cycle_date_posted:
-                date_options = ["Any time", "Past month", "Past week", "Past 24 hours"]
                 global date_posted
-                date_posted = date_options[date_options.index(date_posted)+1 if date_options.index(date_posted)+1 > len(date_options) else -1] if stop_date_cycle_at_24hr else date_options[0 if date_options.index(date_posted)+1 >= len(date_options) else date_options.index(date_posted)+1]
+                date_posted = next_date_posted(date_posted)
             if alternate_sortby:
                 global sort_by
                 sort_by = "Most recent" if sort_by == "Most relevant" else "Most relevant"

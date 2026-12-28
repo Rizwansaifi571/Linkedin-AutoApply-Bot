@@ -8,42 +8,39 @@ the **Search** and **Filters** tabs of the control panel.
 | Setting | What it is |
 |---|---|
 | `search_terms` | A list of the phrases to search LinkedIn for, e.g. `["Software Engineer", "Python Developer"]` |
-| `search_location` | Goes into the "City, state, or zip code" box. `""` leaves it unfilled. Examples: `"United States"`, `"Chicago, Illinois, United States"`, `"90001, Los Angeles, California, United States"`, `"Bengaluru, Karnataka, India"` |
+| `search_location` | A country, state or city, e.g. `"India"`, `"Bengaluru, Karnataka, India"`, `"Germany"`. `""` uses the location of your LinkedIn profile |
 | `switch_number` | How many applications to make on one search term before moving to the next. Any number greater than 0, no quotes |
 | `randomize_search_order` | `True` or `False`. Shuffles the order of `search_terms` |
 
 ## LinkedIn job filters
 
-These map one-to-one onto LinkedIn's own filter controls. Leave a filter empty to not
-select it — `""` for single-choice filters, `[]` for list filters. `True`/`False` filters
-cannot be left empty.
+The bot puts these in the address of the search page; the **Search** tab shows the result
+under *What LinkedIn will search*, with a link to open it. Leave a filter empty to not use
+it: `""` for single-choice filters, `[]` for list filters.
 
 | Setting | Kind | Valid values |
 |---|---|---|
 | `sort_by` | single | `"Most recent"`, `"Most relevant"`, or `""` |
 | `date_posted` | single | `"Any time"`, `"Past month"`, `"Past week"`, `"Past 24 hours"`, or `""` |
-| `salary` | single | `"$40,000+"` through `"$200,000+"` in $20,000 steps, or `""` |
 | `easy_apply_only` | bool | `True` or `False` |
-| `experience_level` | multiple | `"Internship"`, `"Entry level"`, `"Associate"`, `"Mid-Senior level"`, `"Director"`, `"Executive"` |
-| `job_type` | multiple | `"Full-time"`, `"Part-time"`, `"Contract"`, `"Temporary"`, `"Volunteer"`, `"Internship"`, `"Other"` |
+| `experience_level` | multiple | `"Entry level"`, `"Senior"`, `"Manager"`, `"Director"`, `"Executive"` |
+| `job_type` | multiple | `"Full-time"`, `"Part-time"`, `"Contract"`, `"Internship"`, `"Volunteer"` |
 | `on_site` | multiple | `"On-site"`, `"Remote"`, `"Hybrid"` |
-| `companies` | dynamic multiple | Company names, matched exactly including capitals, e.g. `["Google", "JPMorgan Chase & Co."]` |
-| `location` | dynamic multiple | |
-| `industry` | dynamic multiple | |
-| `job_function` | dynamic multiple | |
-| `job_titles` | dynamic multiple | |
-| `benefits` | dynamic multiple | |
-| `commitments` | dynamic multiple | |
+| `companies` | any names | Added to the search text, and results from other companies are skipped |
+| `industry` | any names | Added to the search text, so it is a preference and not a strict limit |
 | `under_10_applicants` | bool | `True` or `False` |
 | `in_your_network` | bool | `True` or `False` |
-| `fair_chance_employer` | bool | `True` or `False` |
+| `verified_jobs_only` | bool | `True` or `False` |
+| `linkedin_filter_query` | text | The address of a LinkedIn jobs search. Its filters replace the same ones above |
+| `remove_url_filters` | list | Filters to take out again, e.g. `["f_WT=2"]` for Remote |
 
-A **multiple** select takes only values from the listed options. A **dynamic multiple**
-select takes anything — the entries do not have to match a fixed list.
+LinkedIn renamed the experience levels. The old names in a saved configuration still work:
+`"Associate"` searches Entry level, `"Mid-Senior level"` searches Senior, and `"Internship"`
+is now a job type.
 
-| Setting | Default | What it does |
-|---|---|---|
-| `pause_after_filters` | `True` | Pause once the filters are applied so you can adjust the search and results by hand before the tool starts applying |
+The settings `salary`, `location`, `job_function`, `job_titles`, `benefits`, `commitments`,
+`fair_chance_employer`, `apply_filters_in_browser` and `pause_after_filters` are gone,
+because LinkedIn's job search no longer has those filters.
 
 ## Skipping irrelevant jobs
 
@@ -52,6 +49,7 @@ select takes anything — the entries do not have to match a fixed list.
 | `about_company_bad_words` | Skip a company if any of these words appear in its **About company** section. Example: `["Staffing", "Recruiting"]` |
 | `about_company_good_words` | Exceptions to the list above — apply anyway if the About company section contains one of these. Example: `["Robert Half", "Dice"]` |
 | `bad_words` | Skip a job if any of these words or phrases appear in its **job description**. Case-insensitive, matched as whole words/phrases. Example: `["US Citizen", "No C2C", "PHP", "polygraph", "Security Clearance"]` |
+| `title_bad_words` | Skip a job if its **title** contains one of these words. Use this for seniority, e.g. `["Senior", "Lead"]`: many junior jobs mention "senior engineers" in their description |
 | `security_clearance` | `False` means "I do not hold a clearance", and jobs mentioning clearance or polygraph are skipped. Matched as whole words, so "clearance sale" and "secretary" do not trigger it |
 | `did_masters` | `True` means you have a Master's degree. Jobs whose description contains the word "master" are then allowed up to `current_experience + 2` years of required experience |
 | `current_experience` | Skip jobs requiring more years than this. Set to `-1` to apply regardless of required experience. This is separate from `years_of_experience` in [`config/questions.py`](config-questions.md), which is only what gets typed into the form |

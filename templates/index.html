@@ -108,6 +108,8 @@
         .open { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 11px; background: var(--linkedin); color: #fff; font-weight: 700; font-size: 14px; white-space: nowrap; transition: background .18s; }
         .open:hover { background: #004f9e; text-decoration: none; }
         .open.apply { background: var(--accent); color: var(--on-accent); }
+        .plain.mark { height: 38px; padding: 0 14px; border-radius: 11px; background: var(--raised); font-weight: 700; }
+        .plain.mark:hover { background: var(--line); }
         .open svg { width: 15px; height: 15px; stroke-width: 2.5; }
         details { grid-column: 2 / -1; margin-top: 5px; font-size: 14px; }
         summary { cursor: pointer; color: var(--link); font-weight: 600; width: fit-content; }
@@ -740,9 +742,15 @@
                 if (!job.easy && safe(job.External_Job_link)) {
                     var apply = link(job.External_Job_link, 'open apply', job.when ? 'Open application' : 'Apply now');
                     apply.appendChild(icon('out'));
-                    // Opening the company's page is what marks an external job as applied.
-                    if (!job.when) apply.addEventListener('click', function () { markApplied(job); });
                     meta.appendChild(apply);
+                } else if (!job.when) {
+                    // The bot's own Easy Apply was never confirmed, so it has to be checked there.
+                    var check = link(job.Job_Link, 'open', 'Open on LinkedIn'); check.appendChild(icon('out')); meta.appendChild(check);
+                }
+                if (!job.when) {
+                    var done = meta.appendChild(el('button', 'plain mark', 'Mark as applied')); done.type = 'button';
+                    done.setAttribute('aria-label', 'Mark ' + (job.Title || 'this job') + ' at ' + (job.Company || 'unknown company') + ' as applied');
+                    done.addEventListener('click', function () { done.disabled = true; markApplied(job, done); });
                 }
                 if (job.when) {
                     meta.appendChild(el('span', 'time', withDate ? job.when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
@@ -785,12 +793,13 @@
                 box.appendChild(el('h2', '', title)); box.appendChild(el('p', '', text)); box.appendChild(button);
                 $('list').textContent = ''; $('list').appendChild(box); $('more').hidden = true;
             }
-            function markApplied(job) {
+            function markApplied(job, button) {
                 fetch('/applied-jobs/' + encodeURIComponent(job.Job_ID), { method: 'PUT' }).then(function (r) {
                     if (!r.ok) throw new Error(r.status);
                     job.when = new Date(); job.day = dayKey(job.when);
                     summarise(); buildChart(); update(true);
-                }).catch(function () { notice('Could not mark "' + job.Title + '" as applied. Close the history file if it is open in Excel, then try again.'); });
+                    notice('"' + job.Title + '" is marked as applied.');
+                }).catch(function () { button.disabled = false; notice('Could not mark "' + job.Title + '" as applied. Close the history file if it is open in Excel, then try again.'); });
             }
 
             // ---- hero ----

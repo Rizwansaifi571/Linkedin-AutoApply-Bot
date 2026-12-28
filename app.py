@@ -34,7 +34,7 @@ import importlib
 
 import config_schema
 from config import _overrides
-from modules import contacts, updater
+from modules import contacts, job_search, updater
 
 app = Flask(__name__)
 
@@ -141,10 +141,10 @@ def _coerce(field_type: str, value):
             if text == "":
                 raise ValueError("expected a number, got an empty value")
             number = float(text)
-        # Keep whole numbers as ints (the config defaults are ints).
-        if isinstance(number, float) and number.is_integer():
-            return int(number)
-        return number
+        # The bot refuses to start with anything but whole numbers (modules/validator.py).
+        if number != number or number in (float("inf"), float("-inf")) or int(number) != number:
+            raise ValueError("use a whole number, without a decimal part")
+        return int(number)
 
     if field_type == "bool":
         if isinstance(value, bool):
@@ -518,9 +518,13 @@ def api_save_config():
                 unknown.append(f"{section}.{key}")
                 continue
             try:
-                coerced.setdefault(section, {})[key] = _coerce(field["type"], value)
+                value = _coerce(field["type"], value)
+                lowest = config_schema.NUMBER_MINIMUM.get(key, 0)
+                if field["type"] == "number" and value < lowest:
+                    raise ValueError(f"the lowest number allowed is {lowest}")
+                coerced.setdefault(section, {})[key] = value
             except ValueError as err:
-                return jsonify({"error": f"Invalid value for '{section}.{key}': {err}"}), 400
+                return jsonify({"error": f"{field['label']}: {err}.", "key": key}), 400
 
     if unknown:
         return jsonify({"error": "Unknown settings rejected", "unknown": unknown}), 400
@@ -541,6 +545,31 @@ def api_save_config():
         return jsonify({"error": f"Could not save settings: {err}"}), 500
 
     return jsonify(current)
+
+
+@app.route('/api/search-preview', methods=['POST'])
+def api_search_preview():
+    '''
+    What LinkedIn will be asked, for the search settings on the page (saved or not): the
+    filters in words, one link per search term, and the settings a pasted filter replaces.
+    '''
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Expected a JSON object of {key: value}"}), 400
+    options = _effective_config()["search"]
+    for key, field in config_schema.valid_keys()["search"].items():
+        if payload.get(key) is not None:
+            try:
+                options[key] = _coerce(field["type"], payload[key])
+            except ValueError:
+                pass                        # still being typed: preview with the saved value
+    description = options["job_description"].strip()
+    return jsonify({
+        "filters": job_search.describe(options),
+        "replaced": job_search.replaced_by_pasted(options),
+        "searches": [{"term": term, "url": job_search.search_url(term, options)}
+                     for term in ([description] if description else options["search_terms"])],
+    })
 
 
 @app.route('/api/run', methods=['POST'])
@@ -591,7 +620,9 @@ def api_status():
     with _bot_lock:
         running = _is_busy()
         pid = _bot_proc.pid if (running and _bot_proc is not None) else None
-        return jsonify({"running": running, "pid": pid, "kind": _bot_kind})
+    resume = _effective_config()["questions"]["default_resume_path"]
+    return jsonify({"running": running, "pid": pid, "kind": _bot_kind,
+                    "resume_found": os.path.isfile(os.path.join(ROOT, resume))})
 
 
 @app.route('/api/logs', methods=['GET'])

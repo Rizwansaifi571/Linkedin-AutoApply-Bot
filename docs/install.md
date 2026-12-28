@@ -4,7 +4,7 @@ There are two ways to set this up. Both need the same two things installed first
 **Python** and **Google Chrome**.
 
 - **Easy start (recommended)** — a double-click launcher that does the rest for you.
-  See [Quick start in the README](../README.md#-quick-start).
+  See [Quick start in the README](../README.md#quick-start).
 - **Manual install** — the classic route, described below. Use it if you want to run
   `runAiBot.py` yourself, or if the launcher does not work on your system.
 
@@ -24,10 +24,12 @@ https://youtu.be/f9rdz74e1lM (recommended to watch at 2x speed).
 
 3. **Install the Python packages.** Open a console/terminal in the project folder and run
    the command below. It uses [pip](https://pip.pypa.io/en/stable) to install everything
-   listed in `requirements.txt`.
+   listed in `requirements.txt`. The first two lines keep them in a private environment.
 
    ```
-   pip install -r requirements.txt
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1        # macOS and Linux: source .venv/bin/activate
+   python -m pip install -r requirements.txt
    ```
 
 4. **Install [Google Chrome](https://www.google.com/chrome)** in its default location.

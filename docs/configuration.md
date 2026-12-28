@@ -4,8 +4,8 @@ All configuration lives in the `config/` folder as plain Python files. There are
 to change it, and they work together:
 
 - **The control panel** (`python app.py`, or the `start.*` launcher) — a local web page
-  with the common settings laid out in tabs: **Account, Profile, Search, Filters, Run
-  settings**. What you save there is written to `user_config.json` at the project root.
+  with the common settings laid out in tabs: **Run, Account, Profile, Search, Filters,
+  Networking, Run settings**. What you save there is written to `user_config.json` at the project root.
 - **Editing `config/*.py` directly** — the classic route, and the only route for the
   handful of settings the control panel does not expose.
 

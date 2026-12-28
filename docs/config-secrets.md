@@ -13,7 +13,8 @@ of the control panel.
 **Both are optional.** If you leave them at their defaults, the tool logs in using the
 browser's saved profile, or asks you to log in manually in the Chrome window it opens.
 
-Nothing here leaves your computer. `config/secrets.py` and `user_config.json` stay on disk.
+These values are saved on your computer only. Never share `user_config.json` or commit API keys:
+Git ignores `user_config.json`, but `config/secrets.py` is a tracked file.
 
 ## AI setup (optional)
 

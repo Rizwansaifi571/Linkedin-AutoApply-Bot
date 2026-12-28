@@ -7,6 +7,9 @@ all excels
 all resumes
 logs
 
+# Exported demo videos: too large for the repository
+demo/
+
 old
 
 # NOTE: config/*.py are TRACKED on purpose - they are the shipped defaults and

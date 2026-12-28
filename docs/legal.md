@@ -11,7 +11,9 @@ with. The authors and contributors accept no liability for how it is used.**
 
 Please consider the following:
 
-- **LinkedIn Policies**: LinkedIn has policies regarding automated activity on its platform.
+- **LinkedIn Policies**: LinkedIn's [User Agreement](https://www.linkedin.com/legal/user-agreement)
+  prohibits bots and other automated access to its platform. Using this tool can get your
+  account restricted.
   It is your responsibility to review and comply with them before using this tool with your
   account.
 
@@ -31,6 +33,11 @@ Please consider the following:
 - **Chrome Driver**: This program uses the Chrome Driver to control your browser. Please
   review and comply with the terms and conditions specified for
   [Chrome Driver](https://chromedriver.chromium.org/home).
+
+## Not affiliated with LinkedIn
+
+This is an independent project. It is not affiliated with, endorsed by or sponsored by LinkedIn.
+LinkedIn is a trademark of its owner and is only used here to say what the tool works with.
 
 ## License
 

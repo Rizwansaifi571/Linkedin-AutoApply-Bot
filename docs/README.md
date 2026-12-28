@@ -9,6 +9,9 @@ Everything about the LinkedIn AI Auto Job Applier that does not fit on the
 |---|---|
 | [Installation](install.md) | Python, Chrome, the packages, the Chrome driver, and how to run the bot and the control panel |
 | [Configuration](configuration.md) | How configuration works, the order to do it in, and the rules that apply to every config file |
+| [How it works](how-it-works.md) | What happens to each job, reviewing before sending, the files it writes, what stays local |
+| [Y Combinator bot](yc-bot.md) | The separate bot for Work at a Startup |
+| [Troubleshooting](troubleshooting.md) | Fixes for the common problems |
 
 ## Configuration reference
 

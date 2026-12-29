@@ -10,8 +10,8 @@
 5. If the job passes, it opens **Easy Apply** and goes through the form step by step.
 6. Each question is answered in this order:
    your [answer bank](config-questions.md#csv-answer-history), your profile settings, then AI if
-   it is on. The last resort is **Answer unknown questions with Yes / 1**, which is on by default.
-   With it off, a job with an unanswered required question is skipped.
+   it is on. AI answers from the facts you gave it, or not at all. A job with an unanswered required
+   question is skipped. **Answer unknown questions with Yes / 1** guesses instead; it is off by default.
 7. It reaches the Review step and submits, or pauses, or stops. See below.
 8. The result is saved to your history.
 
@@ -30,7 +30,7 @@ Start with a narrow search and watch the first run.
 ## The answer bank loop
 
 1. A question that is not in your answer bank goes to `all excels/questions_to_review.csv`, with
-   the answer that was used, or an empty answer.
+   the answer from your settings or AI, or an empty answer. The bot does not use this file.
 2. You check the row and write the answer you want.
 3. You add it to `all excels/question_answers.csv`.
 4. The next run answers that question by itself.

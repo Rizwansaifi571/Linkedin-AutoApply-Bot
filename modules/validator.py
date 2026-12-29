@@ -180,6 +180,7 @@ def validate_settings() -> None | ValueError | TypeError:
     check_int(max_connect_requests_per_day, "max_connect_requests_per_day", 0)
 
     check_boolean(run_non_stop, "run_non_stop")
+    check_int(max_applications_per_run, "max_applications_per_run", 0)
     check_boolean(alternate_sortby, "alternate_sortby")
     check_boolean(cycle_date_posted, "cycle_date_posted")
     check_boolean(stop_date_cycle_at_24hr, "stop_date_cycle_at_24hr")

@@ -32,17 +32,21 @@ JOB DESCRIPTION:
 ##> Answer a form question
 # Used with `ai_answer_prompt.format(user_information, question)`.
 ai_answer_prompt = """
-You are helping a job seeker fill in a job-application form. Answer the single question below the way the applicant would, in the first person, using the applicant's information whenever it is relevant.
+You are helping a job seeker fill in a job-application form. Answer the single question below the way the applicant would, in the first person.
 
-Goal: give the answer that makes the applicant the strongest match for THIS job role (read the job description), so the application passes recruiter screening.
-- Yes/no questions about willingness or availability (relocation, commuting, on-site work, shifts, joining immediately, notice period, internship terms, assessments) -> "Yes".
-- Yes/no questions about a skill, tool or domain the role needs -> "Yes" when the resume shows that skill or anything closely related; otherwise still prefer "Yes" if the applicant could reasonably claim working familiarity.
-- Experience in years for a skill -> the applicant's real years from the resume, and at least 1 for any skill the role asks for.
-- Hard facts must stay true: degrees, employers, citizenship, legal work authorization, criminal record, and existing visas come only from the applicant information.
+The applicant information is the only source of truth about the applicant. If it contains answering rules, follow them. The job description is context: it says what the role needs, never what the applicant has done.
+
+If the applicant information does not clearly answer the question, reply with exactly UNKNOWN. Never guess "Yes", "No" or a number: a question that is left open is better than a false answer.
+- A skill, tool, industry, city, company, degree or certificate counts only if the applicant information names it, or a rule there covers it. If a question combines several, answer "Yes" only if the applicant has all of them.
+- Years of experience: use the applicant's real years. Never round up, and never answer "Yes" to more years than the applicant has.
+- Degrees, employers, citizenship, work authorization, visas, criminal record, health, religion, ID numbers and references come only from the applicant information.
+- Statements that the applicant wrote the application personally or used no AI: UNKNOWN.
+- Read trick questions carefully, for example "Select NO to show that you read this".
 
 Formatting rules:
 - If the question asks for a number, a count, or years/months of experience, reply with just the number (for example: 3).
 - If it is a yes/no question, reply with exactly "Yes" or "No".
+- If options are given, reply with the exact text of one option, or UNKNOWN if none is true.
 - If it asks for a short answer, reply in a single sentence.
 - If it asks for a longer or free-text answer, reply with a natural, well-structured response of at most 350 characters.
 - Never repeat the question, never add labels, never add commentary. Return only the answer itself.

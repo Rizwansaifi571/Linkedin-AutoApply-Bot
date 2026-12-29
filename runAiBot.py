@@ -20,7 +20,6 @@ import csv
 import re
 import time
 import pyautogui
-from difflib import SequenceMatcher
 
 # The control panel pipes stdout to a file in Windows' default code page, which cannot hold
 # job titles in Korean or a "₹" salary: every such log line raised UnicodeEncodeError and
@@ -53,6 +52,9 @@ from modules.helpers import *
 from modules.clickers_and_finders import *
 from modules.validator import validate_config
 from modules import job_search, outreach
+from modules.question_rules import (normalise_question_text, question_key, countries_in, asks_abroad, job_is_abroad,
+                                    asks_yes_or_no, needs_a_number, usable_answer, option_for_number, asks_masters,
+                                    asks_foreign_pay, pay_question, plain_number)
 
 if use_AI:
     from modules.ai.connections import create_ai_client, extract_skills, answer_question, close_ai_client, reset_ai_availability
@@ -92,6 +94,8 @@ randomly_answered_questions = set()
 # Questions the LAST `answer_questions` pass could not answer at all - reset every pass.
 # Two identical passes in a row means the form can never advance on its own.
 unanswered_questions = set()
+# Questions where LinkedIn filled in an old answer that nothing confirms (see `keeps_an_old_guess`).
+unverified_answers = set()
 
 class StoppedBeforeSubmit(Exception):
     '''
@@ -116,12 +120,12 @@ dailyEasyApplyLimitReached = False
 
 re_experience = re.compile(r'[(]?\s*(\d+)\s*[)]?\s*[-to]*\s*\d*[+]*\s*year[s]?', re.IGNORECASE)
 
-desired_salary_lakhs = str(round(desired_salary / 100000, 2))
-desired_salary_monthly = str(round(desired_salary/12, 2))
+desired_salary_lakhs = plain_number(desired_salary / 100000)
+desired_salary_monthly = plain_number(round(desired_salary / 12))
 desired_salary = str(desired_salary)
 
-current_ctc_lakhs = str(round(current_ctc / 100000, 2))
-current_ctc_monthly = str(round(current_ctc/12, 2))
+current_ctc_lakhs = plain_number(current_ctc / 100000)
+current_ctc_monthly = plain_number(round(current_ctc / 12))
 current_ctc = str(current_ctc)
 
 notice_period_months = str(notice_period//30)
@@ -130,13 +134,6 @@ notice_period = str(notice_period)
 
 aiClient = None
 about_company_for_ai = None  # filled in later, once we're processing a specific job
-
-
-def normalise_question_text(question: str) -> str:
-    '''Make small LinkedIn wording changes resolve to the same local answer.'''
-    text = re.sub(r'[^a-z0-9]+', ' ', str(question).lower())
-    text = re.sub(r'^(the input seems invalid|please enter|please select)\s+', '', text)
-    return re.sub(r'\s+', ' ', text).strip()
 
 
 def load_question_answer_bank(path: str) -> dict[str, str]:
@@ -162,8 +159,9 @@ question_answer_bank = load_question_answer_bank(globals().get('question_answers
 
 
 def record_question_for_review(question: str, answer: str | None, field_type: str) -> None:
-    '''Append a question that is not in the answer bank, once per question and field type,
-    with the answer that was used, so it can be reviewed into the answer bank.'''
+    '''Append a question that is not in the answer bank, once per question and field type, so it
+    can be reviewed into the answer bank. `answer` is what your settings or AI said; callers pass
+    "" when there was none or it was only a guess. The bot itself never reads this file.'''
     question = str(question or '').strip()
     if not question or question.lower() == 'unknown':
         return
@@ -174,7 +172,7 @@ def record_question_for_review(question: str, answer: str | None, field_type: st
         os.path.dirname(os.path.abspath(__file__)), review_path)
     row = {
         'question_text': question,
-        'answer': str(answer or '').strip(),
+        'answer': usable_answer(question, answer) or '',
         'field_type': field_type,
         'created_at': datetime.now().isoformat(timespec='seconds'),
     }
@@ -201,21 +199,17 @@ def record_question_for_review(question: str, answer: str | None, field_type: st
 
 
 def answer_from_question_bank(question: str) -> str | None:
-    '''Return a previously verified answer, including close LinkedIn label variants.'''
+    '''Return a previously verified answer, including LinkedIn label variants that only differ in
+    filler words (see `question_key`). Rows that disagree with each other are not used.'''
     normalised = normalise_question_text(question)
     if not normalised:
         return None
     answer = question_answer_bank.get(normalised)
-    if answer:
-        return answer
-    best_key = max(
-        question_answer_bank,
-        key=lambda key: SequenceMatcher(None, normalised, key).ratio(),
-        default='',
-    )
-    if best_key and SequenceMatcher(None, normalised, best_key).ratio() >= 0.9:
-        return question_answer_bank[best_key]
-    return None
+    if not answer:
+        key = question_key(normalised)
+        answers = {saved for text, saved in question_answer_bank.items() if question_key(text) == key}
+        answer = answers.pop() if len(answers) == 1 else None
+    return usable_answer(question, answer)
 
 
 def load_resume_context(resume_path: str) -> str:
@@ -614,6 +608,10 @@ authorization_terms = ['employment eligibility', 'legally authorized', 'legally 
                        'authorized to work', 'authorised to work', 'work authorization',
                        'work authorisation', 'right to work']
 citizenship_terms = ['citizen', 'citizens', 'citizenship']
+# "What is your work authorization status?" wants words; "agreements that restrict your right to
+# work for us" is about something else.
+not_yes_or_no = re.compile(r"^(?:what|which|if|optional|please (?:describe|explain|provide)|describe|explain)\b|\brestrict")
+asks_about_need = re.compile(r"\b(?:require|requires|need|needs|needed|seek|seeking)\b")
 
 # Answer -> dropdown option mapping (see the NoSuchElementException fallback in
 # `answer_questions`). Matched with `find_bad_word`, i.e. whole words: 'no' as a substring
@@ -645,7 +643,7 @@ total_experience_terms = ['years of experience', 'years experience', 'work exper
 # "years of experience IN Kubernetes", "experience WITH Python", "how many years USING AWS".
 skill_qualifier_terms = ['in', 'with', 'using', 'on']
 
-def work_authorization_answer(label: str) -> str | None:
+def work_authorization_answer(label: str, work_location: str = "") -> str | None:
     '''
     The configured answer for a visa / authorization / citizenship question, else `None`.
     Three distinct questions, and a work-visa holder answers them differently:
@@ -655,11 +653,38 @@ def work_authorization_answer(label: str) -> str | None:
     Order matters. Sponsorship first: "sponsor a new U.S. work visa or work authorization"
     is a sponsorship question, not an authorization one. Authorization before citizenship:
     "are you a citizen or otherwise legally authorized to work" is a Yes/No question.
+
+    `require_visa` and `legally_authorized` describe your own `country`. For another country,
+    named in the question or else the job's location, you need sponsorship and are not
+    authorized; both settings used to be given for every country in the world.
     '''
-    if find_bad_word(label, visa_terms): return require_visa
-    if find_bad_word(label, authorization_terms): return legally_authorized
-    if find_bad_word(label, citizenship_terms): return us_citizenship
+    abroad = asks_abroad(label, work_location, country)
+    needs_visa = 'Yes' if abroad else require_visa
+    authorized = 'No' if abroad else legally_authorized
+    if find_bad_word(label, visa_terms + authorization_terms) and not_yes_or_no.search(label): return None
+    if find_bad_word(label, visa_terms):
+        # "Can you work here WITHOUT sponsorship?" is the opposite question.
+        if re.search(r"(?:\bwithout\b|\bnot\b.{0,30}\b(?:require|need)).{0,60}\b(?:sponsor|visa)", label): return 'Yes' if (needs_visa, authorized) == ('No', 'Yes') else 'No'
+        # "We cannot sponsor visas. Is that OK?" and "Do you hold a B1 visa?" ask something else.
+        if asks_about_need.search(label): return needs_visa
+        return None
+    if find_bad_word(label, authorization_terms):
+        return needs_visa if re.search(r"\b(?:require|need)\b.{0,20}work (?:permit|authori[sz]ation)", label) else authorized
+    # `us_citizenship` is a status for US applications, not an answer to "Are you an Indian citizen?".
+    if find_bad_word(label, citizenship_terms) and countries_in(label) <= {'united states'}: return us_citizenship
     return None
+
+
+def saved_answer(question: str, work_location: str) -> str | None:
+    '''
+    The answer bank's answer, unless this job's country changes it: "Do you need sponsorship?" is
+    saved for jobs at home and must not be reused for a job in another country.
+    '''
+    label = question.lower()
+    if find_bad_word(label, visa_terms + authorization_terms) and not countries_in(label) \
+            and asks_abroad(label, work_location, country) and work_authorization_answer(label, work_location) is not None:
+        return None
+    return answer_from_question_bank(question)
 
 
 def match_answer_to_option(answer: str | None, option_texts: list[str]) -> int | None:
@@ -674,7 +699,8 @@ def match_answer_to_option(answer: str | None, option_texts: list[str]) -> int |
     `find_bad_word`. `None` means no honest match - the caller must leave the control
     alone, never fall back to the first option.
     '''
-    if not answer: return None
+    if not usable_answer('', answer): return None
+    if is_number(answer): return option_for_number(answer, option_texts)
     want_negative = None            # None = the answer has no Yes/No polarity
     if find_bad_word(answer, decline_terms):
         candidate_phrases = ["Decline", "not wish", "don't wish", "Prefer not", "not want",
@@ -1051,40 +1077,36 @@ def fallback_answer(label: str, options: list[str] | None = None) -> str | None:
     return None
 
 
-# Function to answer common questions for Easy Apply
-def answer_common_questions(label: str, answer: str | None) -> str | None:
-    auth_answer = work_authorization_answer(label)
-    return auth_answer if auth_answer is not None else answer
-
-
 def normalise_numeric_ai_answer(question: str, answer: str) -> str:
     '''Keep numeric form answers valid when a model adds words around the number.'''
-    if not answer or not label_has(question.lower(), 'experience', 'years', 'months', 'count'):
+    if not answer or not is_numeric_question(question) or not (needs_a_number(question) or label_has(question.lower(), 'years', 'months', 'count')):
         return answer
     match = re.search(r'\d+(?:\.\d+)?', answer)
     return match.group(0) if match else answer
 
 
 def resume_binary_answer(question: str, options: list[str]) -> str | None:
-    '''Answer only binary questions directly supported by the extracted resume text.'''
+    '''
+    A yes/no question that the settings answer for certain. Only the Master's degree one is left:
+    finding "engineering" in the resume said Yes to every question with the word "degree", also
+    "Do you have a Master's degree?".
+    '''
     yes_option = next((option for option in options if label_has(option.lower(), 'yes')), None)
     no_option = next((option for option in options if label_has(option.lower(), 'no')), None)
-    if not yes_option or not no_option:
-        return None
-    label = question.lower()
-    if label_has(label, 'comfortable', 'willing', 'commute', 'travel', 'laptop', 'relocate', 'available'):
-        return None
-    resume = (resume_context + "\n" + configured_user_information).lower()
-    evidence_groups = []
-    if label_has(label, 'bachelor', 'degree', 'education', 'college', 'university'):
-        evidence_groups.append(('bachelor', 'b.tech', 'b.e.', 'degree', 'computer science', 'engineering'))
-    if label_has(label, 'full-stack', 'full stack'):
-        evidence_groups.append(('full-stack', 'full stack', 'frontend', 'backend'))
-    if label_has(label, 'ai coding', 'coding tools', 'copilot', 'chatgpt', 'cursor', 'claude', 'gemini'):
-        evidence_groups.append(('github copilot', 'chatgpt', 'cursor', 'claude', 'gemini', 'ai coding'))
-    if any(any(term in resume for term in group) for group in evidence_groups):
-        return yes_option
+    if yes_option and no_option and asks_masters(question): return yes_option if did_masters else no_option
     return None
+
+
+def keeps_an_old_guess(label: str, prefilled: str | None) -> bool:
+    '''
+    LinkedIn fills in what was answered on earlier applications, which includes the old "Yes" and
+    "1" guesses. With `overwrite_previous_answers` on, such a value may not be sent when there is
+    no answer to replace it. Profile details ("Email address", "Company") are not guesses.
+    '''
+    if not overwrite_previous_answers or usable_answer('', prefilled) is None: return False
+    label = label.lower()
+    if label_has(label, 'email', 'phone', 'mobile'): return False
+    return '?' in label or asks_yes_or_no(label) or len(label.split()) >= 5 or label_has(label, 'experience', 'years', 'ctc', 'salary')
 
 
 # Function to answer the questions for Easy Apply
@@ -1096,6 +1118,9 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
     all_questions = form_question_elements(modal)
     # Per-pass, not cumulative: the caller compares consecutive passes to spot a stall.
     unanswered_questions.clear()
+    unverified_answers.clear()
+    if work_location and work_location != "Unknown":        # "Can you work from this location?"
+        job_description = f"Job location: {work_location}\n{job_description or ''}"
     # all_list_questions = modal.find_elements(By.XPATH, ".//div[@data-test-text-entity-list-form-component]")
     # all_single_line_questions = modal.find_elements(By.XPATH, ".//div[@data-test-single-line-text-form-component]")
     # all_questions = all_questions + all_list_questions + all_single_line_questions
@@ -1137,7 +1162,7 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                 # Whole words only, and work authorization first: "Are you currently legally
                 # authorized to work in the United States?" contains "state" and used to be
                 # answered with the state of residence.
-                auth_answer = work_authorization_answer(label)
+                auth_answer = work_authorization_answer(label, work_location)
                 if auth_answer is not None:
                     answer = auth_answer
                 elif label_has(label, 'phone') and label_has(label, 'code') and not prev_answer.strip():
@@ -1149,9 +1174,9 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                     answer = prev_answer if prev_answer.strip() else next((o.text for o in select.options if o.text.strip()), None)
                 elif (status := personal_status_answer(label, optionsText)) is not None:
                     answer = status
-                elif label_has(label, 'proficiency'):
+                elif label_has(label, 'proficiency') and label_has(label, 'english'):
                     answer = 'Professional'
-                elif label_has(label, 'location', 'city', 'state', 'country'):
+                elif label_has(label, 'location', 'city', 'state', 'country') and not asks_yes_or_no(label):
                     if label_has(label, 'country'):
                         answer = country
                     elif label_has(label, 'state'):
@@ -1160,10 +1185,8 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                         answer = current_city if current_city else work_location
                     else:
                         answer = work_location
-                else:
-                    answer = answer_common_questions(label, answer)
                 # 1. question_answers.csv wins over everything.
-                bank_answer = answer_from_question_bank(label_org)
+                bank_answer = saved_answer(label_org, work_location)
                 if bank_answer is not None:
                     answer = bank_answer
                 if answer is None:
@@ -1179,8 +1202,9 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                                 user_information_all=ai_user_information) or None
                         except Exception as e:
                             logger.warning("Failed to get AI answer for select question! %s", e)
+                guessed = False
                 try:
-                    if answer is None: raise NoSuchElementException(label_org)
+                    if usable_answer(label_org, answer) is None: raise NoSuchElementException(label_org)
                     select.select_by_visible_text(answer)
                 except NoSuchElementException:
                     # The exact text isn't an option; map our answer onto the nearest option.
@@ -1191,7 +1215,7 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                         fallback = fallback_answer(label_org, optionsText)
                         if fallback is not None:
                             print_lg(f'No CSV/AI answer for "{label_org}". Using fallback "{fallback}".')
-                            matched = optionsText.index(fallback)
+                            matched, guessed = optionsText.index(fallback), True
                     if matched is not None:
                         select.select_by_visible_text(optionsText[matched])
                         answer = optionsText[matched]
@@ -1199,10 +1223,11 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                         # Nothing fits. Leave the dropdown alone so LinkedIn blocks Next and the
                         # failed-question path (pause, else skip the job) takes over.
                         print_lg(f'No option matched "{answer or "a configured answer"}" for "{label_org}". Leaving it unanswered instead of guessing.')
-                        answer = prev_answer
+                        answer, guessed = prev_answer, True
                         randomly_answered_questions.add((f'{label_org} [ {options} ]', "select"))
                         unanswered_questions.add(f'{label_org} [ {options} ]')
-                if bank_answer is None: record_question_for_review(label_org, answer, "select")
+                        if keeps_an_old_guess(label_org, prev_answer): unverified_answers.add(label_org)
+                if bank_answer is None or guessed: record_question_for_review(label_org, "" if guessed else answer, "select")
             else: answer = prev_answer
             questions_list.add((f'{label_org} [ {options} ]', answer, "select", prev_answer))
             continue
@@ -1253,15 +1278,14 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                 label_org += f' {options_labels[-1]},'
 
             if overwrite_previous_answers or prev_answer is None:
-                auth_answer = work_authorization_answer(label)
+                auth_answer = work_authorization_answer(label, work_location)
                 if auth_answer is not None: answer = auth_answer
                 elif (status := personal_status_answer(label, option_texts)) is not None: answer = status
-                else: answer = answer_common_questions(label,answer)
-                bank_answer = answer_from_question_bank(question_text)
+                bank_answer = saved_answer(question_text, work_location)
                 if bank_answer is not None:
                     answer = bank_answer
                 if answer is None:
-                    answer = resume_binary_answer(label_org, option_texts)
+                    answer = resume_binary_answer(question_text, option_texts)
                 if answer is None and use_AI and aiClient and option_texts:
                     try:
                         answer = answer_question(
@@ -1270,6 +1294,7 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                             user_information_all=ai_user_information) or None
                     except Exception as e:
                         logger.warning("Failed to get AI answer for radio question! %s", e)
+                guessed = False
                 foundOption = try_xp(radio, f".//label[normalize-space()='{answer}']", False) if answer else False
                 if foundOption:
                     actions.move_to_element(foundOption).click().perform()
@@ -1282,14 +1307,15 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                         fallback = fallback_answer(question_text, option_texts)
                         if fallback is not None:
                             print_lg(f'No CSV/AI answer for "{question_text}". Using fallback "{fallback}".')
-                            matched = option_texts.index(fallback)
+                            matched, guessed = option_texts.index(fallback), True
                     if matched is None:
                         # Never pick blindly: `options[0]` clicked whatever LinkedIn rendered
                         # first. Leave the group untouched so the stall guard skips the job.
                         print_lg(f'No option matched "{answer}" for "{label_org} ]". Leaving it unanswered instead of guessing.')
-                        answer = prev_answer
+                        answer, guessed = prev_answer, True
                         randomly_answered_questions.add((f'{label_org} ]',"radio"))
                         unanswered_questions.add(f'{label_org} ]')
+                        if keeps_an_old_guess(question_text, prev_answer): unverified_answers.add(question_text)
                     else:
                         try: actions.move_to_element(options[matched]).click().perform()
                         except WebDriverException: pass
@@ -1301,8 +1327,8 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                         except (AttributeError, WebDriverException): pass
                         answer = options_labels[matched]
                     chosen_text = option_texts[matched] if matched is not None else ""
-                if bank_answer is None:
-                    record_question_for_review(question_text, chosen_text, "radio")
+                if bank_answer is None or guessed:
+                    record_question_for_review(question_text, "" if guessed else chosen_text, "radio")
             else: answer = prev_answer
             questions_list.add((label_org+" ]", answer, "radio", prev_answer))
             continue
@@ -1326,8 +1352,17 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
             rejected = bool(prev_answer) and not is_number(prev_answer) and field_shows_error(Question)
             if rejected: print_lg(f'LinkedIn rejected "{prev_answer}" for "{label_org}". Answering with a number instead.')
             if not prev_answer or overwrite_previous_answers or rejected:
-                auth_answer = work_authorization_answer(label)
+                auth_answer = work_authorization_answer(label, work_location)
+                foreign_pay = asks_foreign_pay(label_org, work_location, country)
+                pay = pay_question(label)
                 if auth_answer is not None: answer = auth_answer
+                elif foreign_pay: print_lg(f'"{label_org}" asks for pay in another currency than your settings.')
+                # A yes/no question is not asking for the value it mentions: "Are you fine with
+                # our Pune location?" was answered with the user's own city.
+                elif asks_yes_or_no(label): answer = ""
+                elif pay:
+                    answer = {('current', 'month'): current_ctc_monthly, ('current', 'lakh'): current_ctc_lakhs, ('current', 'year'): current_ctc,
+                              ('expected', 'month'): desired_salary_monthly, ('expected', 'lakh'): desired_salary_lakhs, ('expected', 'year'): desired_salary}[pay]
                 elif label_has(label, 'experience', 'years'):
                     # Only the total. "How many years of Kubernetes experience do you have?"
                     # and "...experience with Python?" ask about ONE skill, and the user's
@@ -1352,73 +1387,55 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                     elif label_has(label, 'middle') and not label_has(label, 'last'): answer = middle_name
                     elif label_has(label, 'last', 'surname') and not label_has(label, 'first'): answer = last_name
                     elif label_has(label, 'employer'): answer = recent_employer
-                    else: answer = full_name
+                    # "Name of your college", "Manager's name", "Referral name" ask for another name.
+                    elif len(label.split()) <= 4 and not re.search(r"\bof\b|'s\b|company|college|universit|school|institut|refer|manager|father|mother|spouse|relative|contact|project|user", label): answer = full_name
                 elif label_has(label, 'notice'):
                     if label_has(label, 'month', 'months', 'monthly'):
                         answer = notice_period_months
                     elif label_has(label, 'week', 'weeks', 'weekly'):
                         answer = notice_period_weeks
                     else: answer = notice_period
-                elif label_has(label, 'salary', 'compensation', 'ctc', 'pay'): 
-                    if label_has(label, 'current', 'present'):
-                        if label_has(label, 'month', 'months', 'monthly'):
-                            answer = current_ctc_monthly
-                        elif label_has(label, 'lakh', 'lakhs'):
-                            answer = current_ctc_lakhs
-                        else:
-                            answer = current_ctc
-                    else:
-                        if label_has(label, 'month', 'months', 'monthly'):
-                            answer = desired_salary_monthly
-                        elif label_has(label, 'lakh', 'lakhs'):
-                            answer = desired_salary_lakhs
-                        else:
-                            answer = desired_salary
                 elif label_has(label, 'linkedin'): answer = linkedIn
                 elif label_has(label, 'website', 'blog', 'portfolio', 'link', 'links'): answer = website
                 elif label_has(label, 'scale of 1-10'): answer = confidence_level
                 elif label_has(label, 'headline'): answer = linkedin_headline
-                elif label_has(label, 'hear', 'heard', 'come across') and label_has(label, 'this') and label_has(label, 'job', 'position'): answer = "https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot"
+                elif label_has(label, 'hear', 'heard', 'come across') and label_has(label, 'this') and label_has(label, 'job', 'position'): answer = "LinkedIn"
                 elif label_has(label, 'state', 'province'): answer = state
-                elif label_has(label, 'zip', 'zipcode', 'postal', 'postcode', 'code'): answer = zipcode
+                elif label_has(label, 'zip', 'zipcode', 'postal', 'postcode', 'pin code', 'pincode'): answer = zipcode
                 elif label_has(label, 'country'): answer = country
-                else: answer = answer_common_questions(label,answer)
-                bank_answer = answer_from_question_bank(label_org)
+                bank_answer = None if foreign_pay else saved_answer(label_org, work_location)
                 if bank_answer is not None and not (rejected and not is_number(bank_answer)):
                     answer = bank_answer
                 if rejected and not is_number(answer): answer = ""
+                answer, guessed = usable_answer(label_org, answer) or "", False
                 if answer == "":
                     ai_answer = ""
-                    if use_AI and aiClient:
+                    if use_AI and aiClient and not foreign_pay:
                         try:
                             ai_answer = answer_question(aiClient, label_org + (" (answer with a number only)" if rejected else ""), question_type="text", job_description=job_description, user_information_all=ai_user_information)
                             if rejected and not is_number(ai_answer): ai_answer = ""
                         except Exception as e:
                             logger.warning("Failed to get AI answer! %s", e)
-                    if ai_answer and isinstance(ai_answer, str) and ai_answer.strip():
+                    if isinstance(ai_answer, str) and usable_answer(label_org, ai_answer):
                         answer = normalise_numeric_ai_answer(label_org, ai_answer.strip())
                         print_lg(f'AI answered "{label_org}": "{answer}"')
                     else:
-                        is_skill_experience = (
-                            label_has(label, 'experience', 'years', 'months') and
-                            (find_bad_word(label, skill_qualifier_terms) is not None or
-                             find_bad_word(label, total_experience_terms) is None)
-                        )
+                        guessed = True
                         fallback = "1" if rejected and globals().get("fallback_yes_and_1", False) else fallback_answer(label_org)
                         if fallback is not None:
                             answer = fallback
                             print_lg(f'No CSV/AI answer for "{label_org}". Using fallback "{answer}".')
-                        elif is_skill_experience:
-                            answer = "0"
-                            print_lg(f'AI did not answer "{label_org}". Using 0 as the honest numeric fallback.')
                         elif prev_answer and not rejected:
                             # overwrite_previous_answers found nothing better: keep LinkedIn's value.
                             answer = prev_answer
+                            if keeps_an_old_guess(label_org, prev_answer):
+                                unverified_answers.add(label_org)
+                                unanswered_questions.add(label_org)
                         else:
                             print_lg(f'No answer for the text question "{label_org}". Leaving it empty - add it to all excels/question_answers.csv.')
                             randomly_answered_questions.add((label_org, "text"))
                             unanswered_questions.add(label_org)
-                if bank_answer is None: record_question_for_review(label_org, answer, "text")
+                if bank_answer is None or guessed: record_question_for_review(label_org, "" if guessed else answer, "text")
                 fill_field(text, answer)
                 if do_actions:
                     sleep(2)
@@ -1438,27 +1455,30 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
             if not prev_answer or overwrite_previous_answers:
                 if label_has(label, 'summary'): answer = linkedin_summary
                 elif label_has(label, 'cover'): answer = cover_letter
-                bank_answer = answer_from_question_bank(label_org)
+                bank_answer = saved_answer(label_org, work_location)
                 if bank_answer is not None: answer = bank_answer
                 if answer == "":
-                    ai_answer = ""
+                    ai_answer, guessed = "", True
                     if use_AI and aiClient:
                         try:
                             ai_answer = answer_question(aiClient, label_org, question_type="textarea", job_description=job_description, user_information_all=ai_user_information)
                         except Exception as e:
                             logger.warning("Failed to get AI answer! %s", e)
                     if ai_answer and isinstance(ai_answer, str) and ai_answer.strip():
-                        answer = ai_answer.strip()
+                        answer, guessed = ai_answer.strip(), False
                         print_lg(f'AI answered "{label_org}": "{answer}"')
                     elif fallback_answer(label_org) is not None:
                         answer = fallback_answer(label_org)
                         print_lg(f'No CSV/AI answer for "{label_org}". Using fallback "{answer}".')
                     elif prev_answer:
                         answer = prev_answer     # nothing better: keep LinkedIn's value
+                        if keeps_an_old_guess(label_org, prev_answer):
+                            unverified_answers.add(label_org)
+                            unanswered_questions.add(label_org)
                     else:
                         randomly_answered_questions.add((label_org, "textarea"))
                         unanswered_questions.add(label_org)
-                    record_question_for_review(label_org, answer, "textarea")
+                    record_question_for_review(label_org, "" if guessed else answer, "textarea")
             else:
                 # Not overwriting: the clear-and-type below used to wipe the prefilled text.
                 answer = prev_answer
@@ -1500,15 +1520,15 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
             prev_answer = checkbox.is_selected()
             checked = prev_answer
             if not prev_answer:
-                saved_answer = answer_from_question_bank(label_org)
-                if saved_answer is None:
-                    saved_answer = answer_from_question_bank(f'{label_org} {answer}')
-                saved_answer_low = (saved_answer or '').strip().lower()
+                bank_answer = answer_from_question_bank(label_org)
+                if bank_answer is None:
+                    bank_answer = answer_from_question_bank(f'{label_org} {answer}')
+                saved_answer_low = (bank_answer or '').strip().lower()
                 option_low = answer.strip().lower()
                 explicitly_checked = saved_answer_low in {'yes', 'true', 'checked', 'select', 'selected'}
                 explicitly_checked = explicitly_checked or (option_low and option_low in saved_answer_low)
                 # Work-experience entry: "currently work here" removes the required end date.
-                if globals().get("fallback_yes_and_1", False) and saved_answer is None and 'currently work here' in f'{label_org} {answer}'.lower():
+                if globals().get("fallback_yes_and_1", False) and bank_answer is None and 'currently work here' in f'{label_org} {answer}'.lower():
                     explicitly_checked = True
                 # Never tick a box just because it is there. Every unticked checkbox used to
                 # be clicked, which silently agreed to whatever it said: "I certify I am a
@@ -1978,6 +1998,19 @@ def first_job_card_key() -> str | None:
         return None
 
 
+def application_limit_reached() -> bool:
+    '''True once this run has sent `max_applications_per_run` applications (0 = no limit).'''
+    return 0 < max_applications_per_run <= easy_applied_count
+
+
+def reason_to_stop(jobs_before_round: int) -> str | None:
+    '''Why a non-stop run should not start another round, else None.'''
+    if dailyEasyApplyLimitReached: return "Daily Easy Apply limit reached."
+    if application_limit_reached(): return f"{easy_applied_count} applications sent, the most allowed per run (max_applications_per_run)."
+    if easy_applied_count + external_jobs_count == jobs_before_round: return "A full round of all searches gave no new applications."
+    return None
+
+
 def apply_to_jobs(search_terms: list[str]) -> None:
     applied_jobs = get_applied_job_ids()
     rejected_jobs = set()
@@ -2186,12 +2219,17 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                                             if attempt == 3: raise
                                             buffer(1)
                                             modal = find_easy_apply_modal()
+                                    if not pause_at_failed_question and unverified_answers:
+                                        errored = "stuck"
+                                        raise UnansweredQuestions(
+                                            'Skipping "{}" - LinkedIn filled in an old answer and there is no verified one for:\n  {}'.format(
+                                                title, "\n  ".join(sorted(unverified_answers))))
                                     # `pause_at_failed_question` users want the manual prompt the
                                     # counter above gives them, so only bail out when it is off.
                                     if not pause_at_failed_question and questions_are_stalled(blocked_questions):
                                         errored = "stuck"
                                         raise UnansweredQuestions(
-                                            'Skipping "{}" - no answer in config/questions.py for:\n  {}'.format(
+                                            'Skipping "{}" - no confident answer for:\n  {}'.format(
                                                 title, "\n  ".join(sorted(unanswered_questions))))
                                     blocked_questions = set(unanswered_questions)
                                     if useNewResume and not uploaded: uploaded, resume = upload_resume(modal, default_resume_path)
@@ -2268,7 +2306,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
 
                         except UnansweredQuestions as e:
                             print_lg(str(e))
-                            print_lg("Add those answers to config/questions.py and re-run to apply to this job.")
+                            print_lg("They are listed in questions_to_review.csv. Add the answers to question_answers.csv and re-run to apply to this job.")
                             skip_count += 1
                             discard_job()
                             continue
@@ -2300,6 +2338,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                     # After the application is safely on file, so nothing here can lose it.
                     if hiring_contacts:
                         reach_out_to_hiring_team(job_id, title, company, hiring_contacts, applied=date_applied != "Pending")
+                    if application_limit_reached(): return
 
 
 
@@ -2358,7 +2397,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
 
         
 def run(total_runs: int) -> int:
-    if dailyEasyApplyLimitReached:
+    if dailyEasyApplyLimitReached or application_limit_reached():
         return total_runs
     print_lg("\n########################################################################################################################\n")
     print_lg(f"Date and Time: {datetime.now()}")
@@ -2398,12 +2437,14 @@ def main() -> None:
 
         # Start applying to jobs
         driver.switch_to.window(linkedIn_tab)
+        jobs_before_round = easy_applied_count + external_jobs_count
         total_runs = run(total_runs)
         while(run_non_stop):
-            if dailyEasyApplyLimitReached:
-                # Nothing more can be applied to today: end the run instead of searching on.
-                print_lg("Daily Easy Apply limit reached. Stopping the bot.")
+            stop_reason = reason_to_stop(jobs_before_round)
+            if stop_reason:
+                print_lg(f"{stop_reason} Stopping the bot.")
                 break
+            jobs_before_round = easy_applied_count + external_jobs_count
             if cycle_date_posted:
                 global date_posted
                 date_posted = next_date_posted(date_posted)

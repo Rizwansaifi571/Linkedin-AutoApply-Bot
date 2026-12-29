@@ -21,7 +21,8 @@ version:    26.01.20.5.08
 # Optional local answer history. Rows use: question_text,answer,field_type,created_at.
 # The latest row for a normalized question wins, so this can be appended to safely.
 question_answers_file = "all excels/question_answers.csv"
-# Every question NOT found in question_answers_file is appended here (with the answer used) for review.
+# Every question NOT found in question_answers_file is appended here for review, with the answer from
+# your settings or AI, or empty when there was none. The bot never uses an answer from this file.
 question_review_file = "all excels/questions_to_review.csv"
 
 # Last resort when neither question_answers_file, your config nor AI has an answer:
@@ -29,7 +30,7 @@ question_review_file = "all excels/questions_to_review.csv"
 # False = leave the question empty, which makes the bot skip that job.
 # Hard facts (citizenship, work authorization, visa, gender, disability, veteran) always use
 # your configured answers above, never this fallback.
-fallback_yes_and_1 = True          # True or False, Note: True or False are case-sensitive
+fallback_yes_and_1 = False         # True or False, Note: True or False are case-sensitive
 
 # Give an relative path of your default resume to be uploaded. If file in not found, will continue using your previously uploaded resume in LinkedIn.
 default_resume_path = "all resumes/default/resume.pdf"      # (In Development)
@@ -62,9 +63,9 @@ us_citizenship = "U.S. Citizen/Permanent Resident"
 desired_salary = 1200000          # 80000, 90000, 100000 or 120000 and so on... Do NOT use quotes
 '''
 Note: If question has the word "lakhs" in it (Example: What is your expected CTC in lakhs), 
-then it will add '.' before last 5 digits and answer. Examples: 
-* 2400000 will be answered as "24.00"
-* 850000 will be answered as "8.50"
+then it will answer in lakhs. Examples:
+* 2400000 will be answered as "24"
+* 850000 will be answered as "8.5"
 And if asked in months, then it will divide by 12 and answer. Examples:
 * 2400000 will be answered as "200000"
 * 850000 will be answered as "70833"
@@ -74,9 +75,9 @@ And if asked in months, then it will divide by 12 and answer. Examples:
 current_ctc = 800000            # 800000, 900000, 1000000 or 1200000 and so on... Do NOT use quotes
 '''
 Note: If question has the word "lakhs" in it (Example: What is your current CTC in lakhs), 
-then it will add '.' before last 5 digits and answer. Examples: 
-* 2400000 will be answered as "24.00"
-* 850000 will be answered as "8.50"
+then it will answer in lakhs. Examples:
+* 2400000 will be answered as "24"
+* 850000 will be answered as "8.5"
 # And if asked in months, then it will divide by 12 and answer. Examples:
 # * 2400000 will be answered as "200000"
 # * 850000 will be answered as "70833"
@@ -144,7 +145,7 @@ Note: Will be treated as False if `run_in_background = True`
 '''
 
 # Should the tool pause if it needs help in answering questions during easy apply?
-# Note: If set as False will answer randomly...
+# Note: If set as False the job is skipped instead (or answered by guessing, if fallback_yes_and_1 is True).
 pause_at_failed_question = True    # True or False, Note: True or False are case-sensitive
 '''
 Note: Will be treated as False if `run_in_background = True`

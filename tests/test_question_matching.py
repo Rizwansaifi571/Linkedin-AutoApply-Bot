@@ -54,6 +54,7 @@ def pinned_config(bot, monkeypatch):
     monkeypatch.setattr(bot, "legally_authorized", "Yes")
     monkeypatch.setattr(bot, "us_citizenship", CITIZENSHIP)
     monkeypatch.setattr(bot, "state", STATE)
+    monkeypatch.setattr(bot, "country", "United States")    # both answers above are for this country
 
 
 class FakeElement:
@@ -598,19 +599,15 @@ def text_question(bot, monkeypatch, label_text, value=""):
     "What is your expected bonus?",
 ])
 def test_unclassified_text_questions_do_not_use_total_experience(bot, monkeypatch, question):
-    '''Skill-specific experience gets an honest zero; unrelated unknown questions stay blank.'''
+    '''Neither the total nor a made-up 0 answers these: they stay blank and the job is skipped.'''
     monkeypatch.setattr(bot, "years_of_experience", "6")
     modal, field = text_question(bot, monkeypatch, question)
 
     bot.answer_questions(modal, set(), "Remote")
 
-    if "years" in question:
-        assert field.value == "0"
-        assert not bot.unanswered_questions
-    else:
-        assert field.value == "", f'answered "{field.value}" to "{question}"'
-        assert bot.unanswered_questions, "and it has to be reported so the job is skipped"
-        assert question in next(iter(bot.unanswered_questions))
+    assert field.value == "", f'answered "{field.value}" to "{question}"'
+    assert bot.unanswered_questions, "and it has to be reported so the job is skipped"
+    assert question in next(iter(bot.unanswered_questions))
 
 
 def test_question_bank_answer_is_used_before_ai(bot, monkeypatch):

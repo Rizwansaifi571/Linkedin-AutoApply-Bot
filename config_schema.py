@@ -276,7 +276,9 @@ SCHEMA = [
         "section": "Run settings",
         "fields": [
             _f("Run settings", "settings", "run_non_stop", "Run continuously until stopped", "bool",
-               "After completing every configured job title, start the list again and keep running until you press Stop in the control panel, or until LinkedIn's daily Easy Apply limit is reached."),
+               "After completing every configured job title, start the list again and keep running until you press Stop in the control panel, until LinkedIn's daily Easy Apply limit or your own limit is reached, or until a full round gives no new applications."),
+            _f("Run settings", "settings", "max_applications_per_run", "Applications per run", "number",
+               "Stop the run after sending this many Easy Apply applications. 0 = no limit."),
             _f("Run settings", "settings", "run_in_background", "Run in background", "bool",
                "Hide the Chrome window while it works. Note: turning this on disables the 'pause before submit' and 'pause on hard questions' safety pauses."),
             _f("Run settings", "questions", "pause_before_submit", "Pause before submitting", "bool",
@@ -284,7 +286,7 @@ SCHEMA = [
             _f("Run settings", "questions", "pause_at_failed_question", "Pause on hard questions", "bool",
                "Pause and wait for you when the tool can't answer a question. Only works when you start the bot from a terminal; runs started from this panel never pause."),
             _f("Run settings", "questions", "fallback_yes_and_1", "Answer unknown questions with Yes / 1", "bool",
-               "When neither your question_answers.csv nor AI has an answer: number questions get 1 and yes/no questions get Yes. Off = skip that job instead."),
+               "When neither your question_answers.csv nor AI has an answer: number questions get 1 and yes/no questions get Yes. Off = leave it empty and skip that job. Recommended off: these are guesses sent to an employer."),
             # --- advanced run options ---
             _f("Run settings", "settings", "auto_manage_driver", "Manage Chrome driver automatically", "bool",
                "Let the tool download and match the right Chrome driver for you. Recommended on so you don't have to install it yourself.", advanced=True),

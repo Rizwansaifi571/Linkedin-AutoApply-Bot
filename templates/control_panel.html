@@ -334,7 +334,7 @@
                     ['Connection requests', '', ['connect_hr', 'connect_request_message', 'connect_without_note', 'max_connect_requests_per_day']],
                     ['People you already know', '', ['hr_direct_message', 'hr_referral_message', 'hr_follow_up_message']]] },
                 'Run settings': { icon: 'sliders', intro: 'How the bot behaves while it works.', groups: [
-                    ['While running', '', ['run_non_stop', 'run_in_background']],
+                    ['While running', '', ['run_non_stop', 'max_applications_per_run', 'run_in_background']],
                     ['Difficult questions', '', ['fallback_yes_and_1', 'pause_at_failed_question', 'pause_before_submit']]] }
             };
             // The choices LinkedIn offers (see modules/job_search.py).
@@ -778,7 +778,7 @@
                 [['Looking for', description || terms.slice(0, 4).join(', ') + (terms.length > 4 ? ' and ' + (terms.length - 4) + ' more' : '') || 'Nothing set'],
                  ['Where', saved('search', 'search_location') || 'Anywhere'],
                  ['Hiring team', saved('settings', 'connect_hr') === true ? 'Contacted after each application' : 'Not contacted'],
-                 ['Stops', saved('settings', 'run_non_stop') === true && !saved('settings', 'run_in_background') ? "At LinkedIn's daily limit, or when you stop it" : 'After one round of your searches']].forEach(function (row) {
+                 ['Stops', saved('settings', 'run_non_stop') === true && !saved('settings', 'run_in_background') ? "At your own or LinkedIn's daily limit, when a round finds nothing new, or when you stop it" : 'After one round of your searches']].forEach(function (row) {
                     plan.appendChild(el('dt', '', row[0])); plan.appendChild(el('dd', '', row[1]));
                 });
                 $('planTip').textContent = 'Real applications are sent from your LinkedIn account, without pausing for your review.' + (dirty ? ' Your ' + plural(dirty, 'unsaved change') + ' will be saved first.' : '');

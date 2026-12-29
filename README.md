@@ -128,8 +128,8 @@ Click a picture to enlarge it. The data is made up.
 <summary><b>Answer bank</b></summary>
 
 - Your answers live in `all excels/question_answers.csv`.
-- New questions go to `questions_to_review.csv` with the answer that was used.
-- By default, unknown yes/no questions get "Yes" and number questions get "1". Turn this off in **Run settings**.
+- New questions go to `questions_to_review.csv`. The bot uses them only after you move them to the answer bank.
+- By default, a job with a question nobody can answer is skipped. The bot does not guess.
 - [Answer settings](docs/config-questions.md#csv-answer-history)
 
 </details>

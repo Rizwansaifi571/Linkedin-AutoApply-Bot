@@ -49,7 +49,8 @@ withdraw a request. You always see and confirm the text first, also when `connec
 
 | Setting | Default | What it does |
 |---|---|---|
-| `run_non_stop` | `False` | Keep running until you stop it. **Treated as `False` when `run_in_background = True`** |
+| `run_non_stop` | `False` | Keep running until you stop it, a limit is reached or a full round gives no new applications. **Treated as `False` when `run_in_background = True`** |
+| `max_applications_per_run` | `35` | Stop after this many Easy Apply applications. `0` = no limit. Also applies to a single run |
 | `alternate_sortby` | `True` | Alternate the "sort by" filter between runs |
 | `cycle_date_posted` | `True` | Cycle through the "date posted" filter between runs |
 | `stop_date_cycle_at_24hr` | `True` | Stop that cycle at "Past 24 hours" rather than going wider |

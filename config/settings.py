@@ -56,6 +56,10 @@ run_non_stop = False                # True or False, Note: True or False are cas
 '''
 Note: Will be treated as False if `run_in_background = True`
 '''
+# The run also stops by itself after one full round of all searches without a new application.
+
+# Stop the run after this many Easy Apply applications. 0 = no limit.
+max_applications_per_run = 35       # Only Non Negative Integers Eg: 0,1,2,3,....
 alternate_sortby = True             # True or False, Note: True or False are case-sensitive
 cycle_date_posted = True            # True or False, Note: True or False are case-sensitive
 stop_date_cycle_at_24hr = True      # True or False, Note: True or False are case-sensitive

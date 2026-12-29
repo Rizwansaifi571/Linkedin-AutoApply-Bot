@@ -27,6 +27,7 @@ Public interface (used by runAiBot.py):
 from __future__ import annotations
 
 import os
+import re
 import hashlib
 import threading
 from typing import Optional
@@ -264,6 +265,10 @@ class _AnswerState(TypedDict, total=False):
     answer: str
 
 
+def _is_unknown(answer: str) -> bool:
+    return answer.strip().strip("\"'.*`").upper().startswith("UNKNOWN")
+
+
 def _build_answer_graph(model):
     '''
     Compile a small LangGraph pipeline for answering a form question:
@@ -284,7 +289,7 @@ def _build_answer_graph(model):
             prompt += f"\n\nAbout the company:\n{about}"
         options = state.get("options")
         if options:
-            prompt += "\n\nAnswer with exactly one of these options:\n" + "\n".join(f"- {o}" for o in options)
+            prompt += "\n\nAnswer with exactly one of these options, or UNKNOWN:\n" + "\n".join(f"- {o}" for o in options)
         return {"prompt": prompt}
 
     def generate(state: _AnswerState) -> dict:
@@ -296,6 +301,8 @@ def _build_answer_graph(model):
 
     def select_option(state: _AnswerState) -> dict:
         raw = (state.get("raw") or "").strip()
+        if _is_unknown(raw):
+            return {"answer": raw}
         options = state.get("options") or []
         for opt in options:                       # exact
             if raw == opt:
@@ -304,9 +311,12 @@ def _build_answer_graph(model):
         for opt in options:                       # case-insensitive
             if low == opt.lower():
                 return {"answer": opt}
-        for opt in options:                       # substring (either direction)
-            if opt.lower() in low or low in opt.lower():
-                return {"answer": opt}
+        # Whole words, and only when a single option fits: as plain substrings "No" was found
+        # inside "Not sure" and "1" inside "10+ years".
+        def holds(text, part): return bool(part) and re.search(r"(?<!\w)" + re.escape(part) + r"(?!\w)", text) is not None
+        fitting = [opt for opt in options if holds(low, opt.strip().lower()) or holds(opt.lower(), low)]
+        if len(fitting) == 1:
+            return {"answer": fitting[0]}
         return {"answer": raw}
 
     def route(state: _AnswerState) -> str:
@@ -337,7 +347,8 @@ def answer_question(
 ) -> str:
     '''
     Generate an answer to a single application-form question.
-    Returns the answer string, or "" if AI is unavailable or the call fails.
+    Returns the answer string, or "" if AI is unavailable, the call fails or the AI does not
+    know (the prompt makes it say UNKNOWN instead of guessing).
     '''
     global _ai_unavailable
     if not client or not question or _ai_unavailable:
@@ -358,8 +369,9 @@ def answer_question(
             "user_information": user_information_all,
         })
         answer = final.get("answer", "") or ""
+        if _is_unknown(answer): answer = ""
         _answer_cache[cache_key] = answer
-        print_lg(f'AI answered "{question}" -> "{answer}"')
+        print_lg(f'AI answered "{question}" -> "{answer or "UNKNOWN"}"')
         return answer
     except Exception as e:
         if _is_transient_ai_error(e):

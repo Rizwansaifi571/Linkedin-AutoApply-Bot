@@ -19,7 +19,7 @@ What the tool should say when an application asks you something. Open
 | `linkedin_headline` | Your headline, e.g. `"Full Stack Developer with Masters in Computer Science and 4+ years of experience"`, or `""` |
 | `linkedin_summary` | Your summary. Use `\n` for line breaks in a `"..."` string, or use `"""..."""` and write it across lines |
 | `cover_letter` | Your cover letter. Same formatting rules as the summary |
-| `user_information_all` | Free-form facts about you that the **AI** may use when drafting answers — name, years of experience, key skills, location, work authorization, anything an answer might need. Only used when AI is on (see [secrets](config-secrets.md)) |
+| `user_information_all` | Free-form facts about you, and rules for answering, that the **AI** must use — name, years of experience, key skills, location, work authorization, anything an answer might need. When they do not cover a question the AI replies UNKNOWN, the question is logged and the job is skipped. Only used when AI is on (see [secrets](config-secrets.md)) |
 | `recent_employer` | Name of your most recent employer, e.g. `"Not Applicable"` |
 | `confidence_level` | `"1"` to `"10"` in quotes. Used for "on a scale of 1-10, how much experience do you have..." questions |
 
@@ -37,14 +37,16 @@ How many years of experience do you have in Ticketing Tools?,0,text,2026-09-30T1
 ```
 
 The bot loads this file before asking AI for an answer. Question labels are normalized, common
-validation prefixes are ignored, and close label variants are matched conservatively. When the
+validation prefixes are ignored, and a variant matches only when nothing but filler words differ: a
+different city, company, skill, currency or number of years is a different question. When the
 same question appears more than once, the last non-empty row wins, so the file can be an
 append-only export like the one produced by your application history. `field_type` and
 `created_at` are retained for compatibility and auditing; matching uses `question_text`.
 
-Questions that are not in the answer bank and reach AI or manual review are also recorded in
-[`all excels/questions_to_review.csv`](../all%20excels/questions_to_review.csv). AI answers are
-saved in the `answer` column; unanswered questions have an empty `answer`. Review those rows,
+Questions that are not in the answer bank are also recorded in
+[`all excels/questions_to_review.csv`](../all%20excels/questions_to_review.csv). An answer from your
+settings or AI is saved in the `answer` column; it is empty when there was no answer or only a
+guess. The bot never uses an answer from this file. Review those rows,
 correct them if needed, and append the approved rows to `question_answers.csv`. Duplicate review
 rows are suppressed.
 
@@ -69,6 +71,10 @@ sponsorship question, not an authorization one.
 > visa answers **`"Yes"` to both**: they are authorized to work today, and they will need a
 > transfer or a new petition later.
 
+`require_visa` and `legally_authorized` describe the `country` in your settings. When a question
+names another country, or names none and the job is in another country, the tool answers that you
+need sponsorship and are not authorized. An example such as "(e.g. H-1B)" does not name a country.
+
 `legally_authorized` is only settable by editing `config/questions.py` — it has no field in
 the control panel. It defaults to `"Yes"`.
 
@@ -86,10 +92,12 @@ those settings do nothing at all.
 
 The tool reshapes these to fit the question it is asked:
 
-- If a salary question contains the word **"lakhs"**, a `.` is inserted before the last five
-  digits — `2400000` is answered as `"24.00"`, `850000` as `"8.50"`.
-- If a salary question asks **per month**, the value is divided by 12 — `2400000` is
+- If a salary question contains **"lakh"**, **"lac"** or **"LPA"**, the value is given in lakhs —
+  `2400000` is answered as `"24"`, `850000` as `"8.5"`.
+- If a salary question asks **per month**, or for a **stipend** or **in-hand** pay, the value is divided by 12 — `2400000` is
   answered as `"200000"`, `850000` as `"70833"`.
+- If your `country` is India, pay in another currency, or for a job in another country, is left
+  unanswered.
 - If a notice-period question contains **"month"** or **"week"**, the value is divided by 30
   or 7 respectively — `notice_period = 66` is answered as `"66"`, or `"2"` in months, or
   `"9"` in weeks.
@@ -99,8 +107,9 @@ The tool reshapes these to fit the question it is asked:
 | Setting | Default | What it does |
 |---|---|---|
 | `pause_before_submit` | `True` | Pause on the final screen of every application so you can check it before it is sent. The dialog offers **Submit Application**, **Discard Application**, or **Disable Pause** (which turns pausing off for the rest of this run only). **Treated as `False` when `run_in_background = True`** |
-| `pause_at_failed_question` | `True` | Pause and wait for you when the tool cannot confidently answer a question. **If set to `False` it answers randomly.** Also treated as `False` when `run_in_background = True` |
-| `overwrite_previous_answers` | `False` | The tool remembers the answer it gave to a question and reuses it. Set to `True` to overwrite a saved answer with the current config value |
+| `fallback_yes_and_1` | `False` | Guess "Yes" or "1" when nothing else has an answer. `False` leaves the question empty and skips the job |
+| `pause_at_failed_question` | `True` | Pause and wait for you when the tool cannot confidently answer a question. If set to `False` the job is skipped. Also treated as `False` when `run_in_background = True` |
+| `overwrite_previous_answers` | `False` | The tool remembers the answer it gave to a question and reuses it. Set to `True` to overwrite a saved answer with the current config value. A question that LinkedIn filled in with an old answer nothing confirms then skips the job |
 
 For a dry run that fills everything in and stops without submitting, see
 [`stop_before_submit`](config-settings.md#dry-runs-stop_before_submit).

@@ -22,6 +22,7 @@ old
 apikeys.py
 
 # Local control-panel runtime files — contain your credentials/answers, never commit
-user_config.json
+user_config*.json*
+*backup*.csv
 .bot_run.log
 .bot_run.pid

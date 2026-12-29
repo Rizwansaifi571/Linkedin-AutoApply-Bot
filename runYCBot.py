@@ -26,7 +26,7 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import Select
 from selenium.common.exceptions import WebDriverException
 
-from config.personals import first_name, last_name
+from config.personals import first_name, last_name, country
 from config.questions import (user_information_all, linkedin_summary, years_of_experience,
                               require_visa, legally_authorized, desired_salary, notice_period)
 from config.search import bad_words
@@ -34,6 +34,7 @@ from config.secrets import use_AI
 
 from modules.open_chrome import driver
 from modules.helpers import print_lg, make_directories
+from modules.question_rules import asks_abroad, countries_in, job_country, pay_question
 
 if use_AI:
     from modules.ai.connections import create_ai_client, close_ai_client, answer_question, _msg_text, _with_deadline
@@ -316,17 +317,20 @@ return { text: root.innerText.slice(0, 3000), fields: out };
 def fallback_answer(label: str) -> str:
     '''Answers from config for the common questions, used when the AI is down or gave nothing.'''
     low = label.lower()
-    if re.search(r"sponsor|visa", low):
-        return require_visa
-    if re.search(r"authori[sz]ed|eligible to work|legally|right to work", low):
-        return legally_authorized
-    if re.search(r"salary|compensation|ctc|expect", low):
+    if re.search(r"sponsor|visa|authori[sz]ed|eligible to work|legally|right to work", low):
+        # This page does not say where the job is, so only a named country can be answered.
+        if not countries_in(label) or "without" in low: return ""
+        abroad = asks_abroad(label, "", country)
+        if re.search(r"sponsor|visa", low): return "Yes" if abroad else require_visa
+        return "No" if abroad else legally_authorized
+    # These jobs mostly pay in dollars, so another country's amount would be a wrong answer.
+    if job_country(country) == "united states" and pay_question(label) == ("expected", "year"):
         return str(desired_salary)
-    if re.search(r"notice", low):
+    if re.search(r"notice period", low):
         return str(notice_period)
-    if re.search(r"year|experience", low):
+    if re.search(r"(total|overall) (years of )?experience", low):
         return str(years_of_experience)
-    if re.search(r"relocat|remote|on-?site|commute|available|willing|comfortable", low):
+    if YC_OPEN_TO_RELOCATE and re.search(r"(open|willing|able) to relocat", low):
         return "Yes"
     return ""
 
@@ -429,6 +433,9 @@ def apply_with_message(client, message: str, title: str, company: str, descripti
             print_lg(notes[-1])
         pause(0.8, 1.5)
         joined = "\n".join(notes)
+        unanswered = [note for note in notes if note.endswith("| A: (unanswered)")]
+        if unanswered and not YC_DRY_RUN:
+            return "failed: no confident answer for " + "; ".join(unanswered)[:300], joined
         if YC_DRY_RUN:
             print_lg("[dry run] fields filled, not sending.")
             return "dry-run", joined

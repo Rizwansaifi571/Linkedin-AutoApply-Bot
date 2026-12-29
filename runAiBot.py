@@ -974,7 +974,7 @@ def clear_field(field: WebElement) -> None:
     '''
     Empty a text input / textarea so typing REPLACES its value. LinkedIn's inputs are React
     controlled: Selenium's clear() changes the DOM value without the input event, React puts
-    the old value back, and the next keystrokes were appended ("8745943319" twice).
+    the old value back, and the next keystrokes were appended ("9999999999" twice).
     Select-all + Backspace are real key events, so React sees them.
     '''
     try: field.clear()

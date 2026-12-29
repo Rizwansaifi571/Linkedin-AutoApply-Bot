@@ -24,7 +24,7 @@ middle_name = ""                   # Your name in quotes Eg: "Middle", ""
 last_name = "Rizwan"               # Your last name in quotes Eg: "Last", "Rizwan"
 
 # Phone number (required), make sure it's valid.
-phone_number = "8745943319"        # Enter your 10 digit number in quotes Eg: "9876543210"
+phone_number = "9999999999"        # Enter your 10 digit number in quotes Eg: "9876543210"
 
 # What is your current city?
 current_city = ""                  # Los Angeles, San Francisco, etc.

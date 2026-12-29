@@ -1,5 +1,5 @@
 '''
-The eight rules the AI follows when it answers a form question (`ai_answer_prompt`).
+The rules the AI follows when it answers a form question (`ai_answer_prompt`).
 
 The normal tests check that each rule reaches the AI and that its reply is used correctly.
 Whether a real model obeys the rules can only be checked by asking one: the `live` tests do that
@@ -51,6 +51,9 @@ def no_remembered_answers():
     (6, ["the closest thing the applicant has used", "I have not used Azure yet, but I deploy on AWS and GCP"]),
     (7, ["one need from the job description", "one of the applicant's projects"]),
     (8, ["exactly UNKNOWN only when", "personal or legal fact", "not UNKNOWN"]),
+    (9, ['"How do you', "the first sentence answers the question itself", "one short example", 'Write "I would ..."', "Never suggest getting around"]),
+    (10, ["closest to the question, not always the same one", "which example fits which subject"]),
+    (11, ["use a different job or project as the example", "Never contradict an earlier answer"]),
 ])
 def test_the_ai_is_given_the_rule(rule, parts):
     client = connections.AIClient(_Model("Yes"))
@@ -74,6 +77,15 @@ def test_only_a_large_text_box_asks_for_a_full_answer(kind, options, asks_for_te
     assert ("large text box" in client.model.prompt) == asks_for_text
 
 
+def test_earlier_answers_on_the_form_reach_the_ai():
+    client = connections.AIClient(_Model("Text"))
+    earlier = {"Describe a project.": "I built ShopHelper."}
+    connections.answer_question(client, "Tell us about your work.", question_type="textarea", earlier_answers=earlier)
+    assert "Already answered on this form (rule 11):\n- Describe a project.\n  I built ShopHelper." in client.model.prompt
+    connections.answer_question(client, "Do you know Python?", options=["Yes", "No"], question_type="single_select", earlier_answers=earlier)
+    assert "ShopHelper" not in client.model.prompt
+
+
 @pytest.fixture
 def yc_bot(monkeypatch):
     '''runYCBot with a stubbed browser session: importing it for real opens Chrome.'''
@@ -84,6 +96,13 @@ def yc_bot(monkeypatch):
     return runYCBot
 
 
+@pytest.mark.parametrize("kind, options, reminded", [("textarea", None, True), ("text", None, True), ("text", ["Yes", "No"], False)])
+def test_written_answers_end_with_the_fact_check(kind, options, reminded):
+    client = connections.AIClient(_Model("Yes"))
+    ask(client, "Tell us about your work.", options, kind)
+    assert ("Check before you reply" in client.model.prompt.splitlines()[-1]) == reminded
+
+
 @pytest.mark.parametrize("field, kind", [
     ({"kind": "textarea", "label": "Why us?", "options": []}, "textarea"),
     ({"kind": "text", "label": "City", "options": []}, "text"),
@@ -91,7 +110,7 @@ def yc_bot(monkeypatch):
 ])
 def test_the_yc_bot_says_which_kind_of_field_it_is(yc_bot, monkeypatch, field, kind):
     asked = []
-    monkeypatch.setattr(yc_bot, "answer_question", lambda client, label, options, qtype, *rest: asked.append(qtype) or "Yes", raising=False)
+    monkeypatch.setattr(yc_bot, "answer_question", lambda client, label, options, qtype, *rest, **more: asked.append(qtype) or "Yes", raising=False)
     monkeypatch.setattr(yc_bot, "ai_down_until", [0])
     assert yc_bot.answer_field(object(), field, "Intern", "Samplecorp", JOB) == "Yes" and asked == [kind]
 
@@ -123,9 +142,10 @@ YES_NO = ["Yes", "No"]
     (7, "Why do you want to work at this company?", None, r"(?s)(?=.*(API|order|backend))(?=.*(FastAPI|ShopHelper)).{60,400}"),
     (8, "What is your passport number?", None, r""),
     (8, "Do you have hands-on experience with SAP?", YES_NO, r"No"),
+    (9, "How would you make a slow API faster?", None, r"(?s)(?!I (built|worked)).{60,400}"),
 ])
 def test_the_real_ai_follows_the_rule(live_client, rule, question, options, expected):
-    kind = "textarea" if rule in (5, 6, 7) else "text"
+    kind = "textarea" if rule in (5, 6, 7, 9) else "text"
     for wait in (0, 10, 30, 60):    # "high demand" and per-minute limits pass quickly
         time.sleep(wait)
         connections.reset_ai_availability()
@@ -133,3 +153,13 @@ def test_the_real_ai_follows_the_rule(live_client, rule, question, options, expe
         if not connections._ai_unavailable: break
     else: pytest.fail("the AI provider did not answer (quota or outage)")
     assert re.fullmatch(expected, answer), f"rule {rule}: {question!r} -> {answer!r}"
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not os.getenv("LIVE_AI_TESTS"), reason="set LIVE_AI_TESTS=1 to ask the real AI")
+def test_the_real_ai_uses_another_example_on_the_same_form(live_client):
+    earlier = {"Describe a project you are proud of.": "At Examplesoft I built a FastAPI service that cut report time by 40%."}
+    connections.reset_ai_availability()
+    answer = connections.answer_question(live_client, "Tell us about something else you built.", question_type="textarea",
+                                         job_description=JOB, user_information_all=FACTS, earlier_answers=earlier)
+    assert "ShopHelper" in answer and "40%" not in answer

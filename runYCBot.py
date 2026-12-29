@@ -37,7 +37,7 @@ from modules.helpers import print_lg, make_directories
 from modules.question_rules import asks_abroad, countries_in, job_country, pay_question
 
 if use_AI:
-    from modules.ai.connections import create_ai_client, close_ai_client, answer_question, _msg_text, _with_deadline
+    from modules.ai.connections import create_ai_client, close_ai_client, answer_question, ai_limit_reached, _msg_text, _ask_model
 
 
 #< Settings
@@ -238,7 +238,7 @@ def write_message(client, title: str, company: str, description: str) -> str:
     profile = (user_information_all.strip() + "\n" + linkedin_summary.strip()).strip()
     prompt = MESSAGE_PROMPT.format(name=name, profile=profile, title=title, company=company, description=description)
     try:
-        text = _msg_text(_with_deadline(client.model.invoke, prompt)).strip().strip('"')
+        text = _msg_text(_ask_model(client.model.invoke, prompt)).strip().strip('"')
     except Exception as e:
         print_lg(f"AI message failed ({type(e).__name__}), using the template instead. Skipping AI for {AI_COOLDOWN_SECONDS}s.")
         ai_down_until[0] = time.time() + AI_COOLDOWN_SECONDS
@@ -376,14 +376,14 @@ def fill_field(field: dict, answer: str) -> bool:
         return False
 
 
-def answer_field(client, field: dict, title: str, company: str, description: str) -> str:
+def answer_field(client, field: dict, title: str, company: str, description: str, earlier: dict | None = None) -> str:
     label = re.sub(r"\s+", " ", field["label"]).strip()
     options = field["options"]
     answer = ""
     if client and time.time() >= ai_down_until[0]:
         qtype = "single_select" if options else "textarea" if field["kind"] == "textarea" else "text"
         answer = answer_question(client, label, options or None, qtype, description,
-                                 f"{company} - {title}", user_information_all)
+                                 f"{company} - {title}", user_information_all, earlier_answers=earlier)
     return (answer or fallback_answer(label)).strip()
 
 
@@ -410,6 +410,7 @@ def apply_with_message(client, message: str, title: str, company: str, descripti
     if new_tabs:
         driver.switch_to.window(new_tabs[0])
     notes: list[str] = []
+    written = {}       # so the next written answer uses another example
     try:
         if not wait_displayed("//textarea | //input[@type='text'] | //select", 10):
             return "failed: application dialog did not open", ""
@@ -426,8 +427,10 @@ def apply_with_message(client, message: str, title: str, company: str, descripti
             if field["kind"] == "textarea" and is_reach_out and not message_done:
                 fill_field(field, message)
                 message_done = True
+                written[label] = message
                 continue
-            answer = answer_field(client, field, title, company, description)
+            answer = answer_field(client, field, title, company, description, written)
+            if answer and field["kind"] == "textarea": written[label] = answer
             ok = bool(answer) and fill_field(field, answer)
             notes.append(f"Q: {label[:150]} | A: {answer if ok else '(unanswered)'}")
             print_lg(notes[-1])
@@ -519,11 +522,15 @@ def run_terms(client, terms, applied, sent) -> None:
                     continue
 
                 message = write_message(client, title, company, description)
+                if use_AI and ai_limit_reached(): return
                 print_lg(f"Message:\n{message}")
                 status, notes = apply_with_message(client, message, title, company, description)
                 if notes:
                     message = f"{message}\n\n{notes}"
                 print_lg(f"Result: {status}")
+                if use_AI and ai_limit_reached() and status.startswith("failed"):
+                    close_dialog()      # not logged, so the next run tries this job again
+                    return
                 if status in ("applied", "already-applied"):
                     applied.add(jid)
                     if status == "applied":

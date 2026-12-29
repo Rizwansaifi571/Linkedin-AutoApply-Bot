@@ -31,6 +31,10 @@ started from the control panel never pause.
 LinkedIn limits Easy Apply applications per day. The bot stops when LinkedIn says so. Run it
 again the next day.
 
+It also stops when your AI limit is used up, because every job with a new question would be
+skipped after that. Free Gemini keys have a small daily limit for each model. Run the bot again when
+it resets, choose another **AI model** under Account, or add credit with your AI provider.
+
 ## Still stuck?
 
 See [Support](support.md).

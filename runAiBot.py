@@ -57,7 +57,7 @@ from modules.question_rules import (normalise_question_text, question_key, count
                                     asks_foreign_pay, pay_question, plain_number)
 
 if use_AI:
-    from modules.ai.connections import create_ai_client, extract_skills, answer_question, close_ai_client, reset_ai_availability
+    from modules.ai.connections import create_ai_client, extract_skills, answer_question, close_ai_client, reset_ai_availability, ai_limit_reached
 
 from typing import Literal
 
@@ -96,6 +96,8 @@ randomly_answered_questions = set()
 unanswered_questions = set()
 # Questions where LinkedIn filled in an old answer that nothing confirms (see `keeps_an_old_guess`).
 unverified_answers = set()
+# Written answers on the form that is open now, so the AI can pick another example for the next one.
+written_answers = {}
 
 class StoppedBeforeSubmit(Exception):
     '''
@@ -1412,7 +1414,7 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                     ai_answer = ""
                     if use_AI and aiClient and not foreign_pay:
                         try:
-                            ai_answer = answer_question(aiClient, label_org + (" (answer with a number only)" if rejected else ""), question_type="text", job_description=job_description, user_information_all=ai_user_information)
+                            ai_answer = answer_question(aiClient, label_org + (" (answer with a number only)" if rejected else ""), question_type="text", job_description=job_description, user_information_all=ai_user_information, earlier_answers=written_answers)
                             if rejected and not is_number(ai_answer): ai_answer = ""
                         except Exception as e:
                             logger.warning("Failed to get AI answer! %s", e)
@@ -1461,7 +1463,7 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                     ai_answer, guessed = "", True
                     if use_AI and aiClient:
                         try:
-                            ai_answer = answer_question(aiClient, label_org, question_type="textarea", job_description=job_description, user_information_all=ai_user_information)
+                            ai_answer = answer_question(aiClient, label_org, question_type="textarea", job_description=job_description, user_information_all=ai_user_information, earlier_answers=written_answers)
                         except Exception as e:
                             logger.warning("Failed to get AI answer! %s", e)
                     if ai_answer and isinstance(ai_answer, str) and ai_answer.strip():
@@ -1482,6 +1484,7 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
             else:
                 # Not overwriting: the clear-and-type below used to wipe the prefilled text.
                 answer = prev_answer
+            if answer: written_answers[label_org] = answer
             try:
                 fill_field(text_area, answer)
             except StaleElementReferenceException:
@@ -2003,9 +2006,15 @@ def application_limit_reached() -> bool:
     return 0 < max_applications_per_run <= easy_applied_count
 
 
+def ai_is_used_up() -> bool:
+    '''True when the AI limit ran out: every job with a new question would be skipped from here on.'''
+    return use_AI and ai_limit_reached()
+
+
 def reason_to_stop(jobs_before_round: int) -> str | None:
     '''Why a non-stop run should not start another round, else None.'''
     if dailyEasyApplyLimitReached: return "Daily Easy Apply limit reached."
+    if ai_is_used_up(): return "The AI limit is used up."
     if application_limit_reached(): return f"{easy_applied_count} applications sent, the most allowed per run (max_applications_per_run)."
     if easy_applied_count + external_jobs_count == jobs_before_round: return "A full round of all searches gave no new applications."
     return None
@@ -2054,6 +2063,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                     # one screenful. Re-query each time instead of holding that snapshot.
                     job_listings = visible_job_results()
                     if job_index >= len(job_listings): break
+                    if ai_is_used_up(): return
                     job = job_listings[job_index]
                     job_index += 1
                     if keep_screen_awake: pyautogui.press('shiftright')
@@ -2142,6 +2152,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                         except Exception as e:
                             logger.warning("Failed to extract skills: %s", e)
                             skills = "Error extracting skills"
+                        if ai_is_used_up(): return
 
                     uploaded = False
                     # Is this an Easy Apply job? Try each locator in `easy_apply_locators` in
@@ -2196,6 +2207,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                                 questions_list = set()
                                 next_counter = 0
                                 blocked_questions = None
+                                written_answers.clear()
                                 while next_button:
                                     next_counter += 1
                                     if next_counter >= 15: 
@@ -2219,6 +2231,9 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                                             if attempt == 3: raise
                                             buffer(1)
                                             modal = find_easy_apply_modal()
+                                    if ai_is_used_up() and unanswered_questions:
+                                        errored = "stuck"
+                                        raise UnansweredQuestions(f'Leaving "{title}" for the next run - the AI limit is used up.')
                                     if not pause_at_failed_question and unverified_answers:
                                         errored = "stuck"
                                         raise UnansweredQuestions(
@@ -2397,7 +2412,7 @@ def apply_to_jobs(search_terms: list[str]) -> None:
 
         
 def run(total_runs: int) -> int:
-    if dailyEasyApplyLimitReached or application_limit_reached():
+    if dailyEasyApplyLimitReached or application_limit_reached() or ai_is_used_up():
         return total_runs
     print_lg("\n########################################################################################################################\n")
     print_lg(f"Date and Time: {datetime.now()}")
@@ -2463,6 +2478,7 @@ def main() -> None:
         pyautogui.alert(e,alert_title)
     finally:
         summary = "Total runs: {}\nJobs Easy Applied: {}\nExternal job links collected: {}\nTotal applied or collected: {}\nFailed jobs: {}\nIrrelevant jobs skipped: {}\n".format(total_runs,easy_applied_count,external_jobs_count,easy_applied_count + external_jobs_count,failed_count,skip_count)
+        if ai_is_used_up(): summary = "STOPPED EARLY: your AI limit is used up. Run the bot again when it resets, or pick another AI model.\n\n" + summary
         print_lg(summary)
         print_lg("\n\nTotal runs:                     {}".format(total_runs))
         print_lg("Jobs Easy Applied:              {}".format(easy_applied_count))

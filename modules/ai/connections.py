@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 import hashlib
 import threading
 from typing import Optional
@@ -53,6 +54,7 @@ except Exception:  # pyautogui may be unavailable in headless environments
 _alerts_enabled = bool(showAiErrorAlerts)
 _answer_cache: dict[tuple, str] = {}
 _ai_unavailable = False
+_ai_limit_reached = False
 
 
 def _is_transient_ai_error(error: Exception) -> bool:
@@ -73,6 +75,7 @@ def _disable_ai_for_run(error: Exception) -> None:
 
 
 AI_CALL_TIMEOUT_SECONDS = 45
+AI_MINUTE_LIMIT_WAIT_SECONDS = 60
 
 
 def _with_deadline(call, *args, **kwargs):
@@ -93,6 +96,37 @@ def _with_deadline(call, *args, **kwargs):
         raise TimeoutError(f"TIMEOUT: the AI provider did not answer within {AI_CALL_TIMEOUT_SECONDS} seconds")
     if "error" in outcome: raise outcome["error"]
     return outcome.get("value")
+
+
+def _is_quota_error(error: Exception) -> bool:
+    return re.search(r"\b429\b|RESOURCE_EXHAUSTED|QUOTA", str(error).upper()) is not None
+
+
+def _ask_model(call, *args, **kwargs):
+    '''
+    One AI request with a deadline. A limit per minute is waited out once. Any other used-up
+    limit (per day, no credit) lasts, so it is remembered: `ai_limit_reached` ends the run.
+    '''
+    global _ai_limit_reached
+    try:
+        return _with_deadline(call, *args, **kwargs)
+    except Exception as e:
+        error = e
+        if _is_quota_error(e) and re.search(r"per ?min", str(e).lower()) and not re.search(r"per ?day", str(e).lower()):
+            print_lg(f"The AI allows only a few requests per minute. Waiting {AI_MINUTE_LIMIT_WAIT_SECONDS} seconds.")
+            time.sleep(AI_MINUTE_LIMIT_WAIT_SECONDS)
+            try: return _with_deadline(call, *args, **kwargs)
+            except Exception as again: error = again
+        if _is_quota_error(error) and not _ai_limit_reached:
+            _ai_limit_reached = True
+            print_lg("\n###############  Your AI limit is used up. The bot stops here, so no more jobs are skipped.  ###############\n"
+                     "Run it again when the limit resets (usually the next day), pick another AI model, or add credit with your AI provider.\n")
+        raise error
+
+
+def ai_limit_reached() -> bool:
+    '''True once the provider said that the AI limit is used up. Stays True for the whole run.'''
+    return _ai_limit_reached
 
 
 def reset_ai_availability() -> None:
@@ -232,7 +266,7 @@ def extract_skills(client: Optional[AIClient], job_description: str, stream: boo
     prompt = extract_skills_prompt.format(job_description)
     try:
         structured = client.model.with_structured_output(ExtractedSkills)
-        result = _with_deadline(structured.invoke, prompt)
+        result = _ask_model(structured.invoke, prompt)
         return result.model_dump()
     except Exception as e:
         if _is_transient_ai_error(e):
@@ -241,7 +275,7 @@ def extract_skills(client: Optional[AIClient], job_description: str, stream: boo
         # Some local or older models don't support structured output — fall back to plain JSON parsing.
         logger.warning("Structured skill extraction unavailable, falling back to plain parsing. %s", e)
         try:
-            return convert_to_json(_msg_text(_with_deadline(client.model.invoke, prompt)))
+            return convert_to_json(_msg_text(_ask_model(client.model.invoke, prompt)))
         except Exception as e2:
             if _is_transient_ai_error(e2):
                 _disable_ai_for_run(e2)
@@ -260,6 +294,7 @@ class _AnswerState(TypedDict, total=False):
     job_description: Optional[str]
     about_company: Optional[str]
     user_information: Optional[str]
+    earlier_answers: Optional[dict]
     prompt: str
     raw: str
     answer: str
@@ -287,11 +322,18 @@ def _build_answer_graph(model):
         about = state.get("about_company")
         if about and about != "Unknown":
             prompt += f"\n\nAbout the company:\n{about}"
+        earlier = state.get("earlier_answers")
+        if earlier and not state.get("options"):
+            prompt += "\n\nAlready answered on this form (rule 11):\n" + "\n".join(f"- {q}\n  {a}" for q, a in earlier.items())
         options = state.get("options")
         if options:
             prompt += "\n\nAnswer with exactly one of these options, or UNKNOWN:\n" + "\n".join(f"- {o}" for o in options)
         elif state.get("question_type") == "textarea":
-            prompt += "\n\nThe form has a large text box here: write a full answer (rules 5 to 7), not just Yes or No."
+            prompt += "\n\nThe form has a large text box here: write a full answer (rules 5 to 7 and 9 to 11), not just Yes or No."
+        if state.get("question_type") in ("text", "textarea"):
+            # Last in the prompt: small models follow what they read last.
+            prompt += ("\n\nCheck before you reply: everything said about past work, including who it helped and what it was for, "
+                       "must be in the applicant information, not only in the job description. Any other method starts with \"I would\".")
         return {"prompt": prompt}
 
     def generate(state: _AnswerState) -> dict:
@@ -346,11 +388,13 @@ def answer_question(
     about_company: Optional[str] = None,
     user_information_all: Optional[str] = None,
     stream: bool = False,
+    earlier_answers: Optional[dict] = None,
 ) -> str:
     '''
     Generate an answer to a single application-form question.
     Returns the answer string, or "" if AI is unavailable, the call fails or the AI does not
-    know (the prompt makes it say UNKNOWN instead of guessing).
+    know (the prompt makes it say UNKNOWN instead of guessing). `earlier_answers` holds the
+    written answers already given on the same form, so the next one can use another example.
     '''
     global _ai_unavailable
     if not client or not question or _ai_unavailable:
@@ -362,13 +406,14 @@ def answer_question(
     if cache_key in _answer_cache:
         return _answer_cache[cache_key]
     try:
-        final = _with_deadline(client.answer_graph.invoke, {
+        final = _ask_model(client.answer_graph.invoke, {
             "question": question,
             "options": options,
             "question_type": question_type,
             "job_description": job_description,
             "about_company": about_company,
             "user_information": user_information_all,
+            "earlier_answers": earlier_answers,
         })
         answer = final.get("answer", "") or ""
         if _is_unknown(answer): answer = ""

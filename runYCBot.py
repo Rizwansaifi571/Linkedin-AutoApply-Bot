@@ -381,7 +381,7 @@ def answer_field(client, field: dict, title: str, company: str, description: str
     options = field["options"]
     answer = ""
     if client and time.time() >= ai_down_until[0]:
-        qtype = "single_select" if options else "text"
+        qtype = "single_select" if options else "textarea" if field["kind"] == "textarea" else "text"
         answer = answer_question(client, label, options or None, qtype, description,
                                  f"{company} - {title}", user_information_all)
     return (answer or fallback_answer(label)).strip()

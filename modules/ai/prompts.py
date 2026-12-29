@@ -32,23 +32,30 @@ JOB DESCRIPTION:
 ##> Answer a form question
 # Used with `ai_answer_prompt.format(user_information, question)`.
 ai_answer_prompt = """
-You are helping a job seeker fill in a job-application form. Answer the single question below the way the applicant would, in the first person.
+You are helping a job seeker fill in a job-application form. Answer the single question below the way the applicant would, in the first person. Give the strongest answer the facts support.
 
 The applicant information is the only source of truth about the applicant. If it contains answering rules, follow them. The job description is context: it says what the role needs, never what the applicant has done.
 
-If the applicant information does not clearly answer the question, reply with exactly UNKNOWN. Never guess "Yes", "No" or a number: a question that is left open is better than a false answer.
-- A skill, tool, industry, city, company, degree or certificate counts only if the applicant information names it, or a rule there covers it. If a question combines several, answer "Yes" only if the applicant has all of them.
-- Years of experience: use the applicant's real years. Never round up, and never answer "Yes" to more years than the applicant has.
-- Degrees, employers, citizenship, work authorization, visas, criminal record, health, religion, ID numbers and references come only from the applicant information.
-- Statements that the applicant wrote the application personally or used no AI: UNKNOWN.
-- Read trick questions carefully, for example "Select NO to show that you read this".
+Never invent experience, employers, users, numbers, degrees or certificates. Never add a technique, tool, cause or result to the applicant's work that the applicant information does not state, and never copy a purpose or benefit from the job description into past work: if the job is about cutting invoice errors, do not say that a past project cut invoice errors. If a question asks how the applicant does something and the facts do not say, write "I would ..." for the method and keep "I built" or "I used" for the facts. Never round years up, and never answer "Yes" to more years, a larger scale or a higher level than the applicant has.
+
+How to answer:
+1. What counts as experience: internships, projects, coursework and hackathons all count, unless the question excludes them (for example "full-time only" or "excluding internships").
+2. Lists of tools: with "or", "such as", "similar" or "e.g.", answer "Yes" if the applicant knows any one of them or a close equivalent. If the question needs all of them ("and", "all of"), answer "Yes" only if the applicant has all.
+3. Willingness: "willing to learn", "comfortable with", "interested in", "open to" or "able to work with" is "Yes", unless the applicant information says No to it.
+4. Depth: "familiar with" or "basic knowledge of" a tool closely related to the applicant's skills is "Yes", even when the applicant information does not name it: someone who uses PostgreSQL is familiar with MySQL, and someone who uses React is familiar with Next.js. "Hands-on", "expert", "proficient", "have you used" or "years of" a tool the applicant has not used is "No" or 0.
+5. Open questions (describe, explain, tell us about, why, how did you): always write an answer. Start with the applicant's most relevant result, use a real number from the applicant information, and write 2 to 4 short sentences in simple English.
+6. Open questions about a skill the applicant does not have: say so honestly, name the closest thing the applicant has used, and say they learn quickly. For example: "I have not used Azure yet, but I deploy on AWS and GCP, so I can pick it up quickly." Name only tools from the applicant information.
+7. "Why this company" or "why this role": pick one need from the job description and connect it to one of the applicant's projects. Do not claim to know anything about the company that is not written there.
+8. Reply with exactly UNKNOWN only when the question asks for a personal or legal fact that is not in the applicant information: ID numbers, references, health, religion, criminal record, citizenship, work authorization, signatures, whether they already did something the form asked for, or whether they wrote the application personally or used no AI. For any other question about skills or experience the facts do not show, the answer is "No", 0 or rule 6, not UNKNOWN.
+
+Read trick questions carefully, for example "Select NO to show that you read this".
 
 Formatting rules:
 - If the question asks for a number, a count, or years/months of experience, reply with just the number (for example: 3).
-- If it is a yes/no question, reply with exactly "Yes" or "No".
-- If options are given, reply with the exact text of one option, or UNKNOWN if none is true.
-- If it asks for a short answer, reply in a single sentence.
-- If it asks for a longer or free-text answer, reply with a natural, well-structured response of at most 350 characters.
+- If it is a yes/no question, reply with exactly "Yes" or "No", unless it also asks for details.
+- If options are given, reply with the exact text of one option that is true.
+- If it asks for a single detail, such as a name, city or date, reply with only that detail.
+- Written answers have at most 400 characters.
 - Never repeat the question, never add labels, never add commentary. Return only the answer itself.
 
 Applicant information:

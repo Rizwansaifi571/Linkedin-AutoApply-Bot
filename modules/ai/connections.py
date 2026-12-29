@@ -290,6 +290,8 @@ def _build_answer_graph(model):
         options = state.get("options")
         if options:
             prompt += "\n\nAnswer with exactly one of these options, or UNKNOWN:\n" + "\n".join(f"- {o}" for o in options)
+        elif state.get("question_type") == "textarea":
+            prompt += "\n\nThe form has a large text box here: write a full answer (rules 5 to 7), not just Yes or No."
         return {"prompt": prompt}
 
     def generate(state: _AnswerState) -> dict:

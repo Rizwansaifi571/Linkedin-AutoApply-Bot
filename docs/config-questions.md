@@ -19,7 +19,7 @@ What the tool should say when an application asks you something. Open
 | `linkedin_headline` | Your headline, e.g. `"Full Stack Developer with Masters in Computer Science and 4+ years of experience"`, or `""` |
 | `linkedin_summary` | Your summary. Use `\n` for line breaks in a `"..."` string, or use `"""..."""` and write it across lines |
 | `cover_letter` | Your cover letter. Same formatting rules as the summary |
-| `user_information_all` | Free-form facts about you, and rules for answering, that the **AI** must use — name, years of experience, key skills, location, work authorization, anything an answer might need. When they do not cover a question the AI replies UNKNOWN, the question is logged and the job is skipped. Only used when AI is on (see [secrets](config-secrets.md)) |
+| `user_information_all` | Free-form facts about you, and rules for answering, that the **AI** must use — name, years of experience, key skills, location, work authorization, anything an answer might need. The AI never adds experience that is not here: a skill you leave out gets No, 0 or "I have not used it yet". When a personal or legal fact is missing, the question is logged and the job is skipped. Only used when AI is on (see [secrets](config-secrets.md)) |
 | `recent_employer` | Name of your most recent employer, e.g. `"Not Applicable"` |
 | `confidence_level` | `"1"` to `"10"` in quotes. Used for "on a scale of 1-10, how much experience do you have..." questions |
 

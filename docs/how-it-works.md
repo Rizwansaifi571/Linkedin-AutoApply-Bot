@@ -10,7 +10,8 @@
 5. If the job passes, it opens **Easy Apply** and goes through the form step by step.
 6. Each question is answered in this order:
    your [answer bank](config-questions.md#csv-answer-history), your profile settings, then AI if
-   it is on. AI answers from the facts you gave it, or not at all. A job with an unanswered required
+   it is on. AI gives the strongest answer your facts support, and leaves a personal or legal question open
+   when your facts do not cover it. A job with an unanswered required
    question is skipped. **Answer unknown questions with Yes / 1** guesses instead; it is off by default.
 7. It reaches the Review step and submits, or pauses, or stops. See below.
 8. The result is saved to your history.

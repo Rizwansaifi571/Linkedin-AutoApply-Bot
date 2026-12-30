@@ -287,6 +287,8 @@ SCHEMA = [
                "Pause on the final screen of each application so you can review it before it's sent. Only works when you start the bot from a terminal; runs started from this panel never pause."),
             _f("Run settings", "questions", "pause_at_failed_question", "Pause on hard questions", "bool",
                "Pause and wait for you when the tool can't answer a question. Only works when you start the bot from a terminal; runs started from this panel never pause."),
+            _f("Run settings", "questions", "tick_consent_boxes", "Tick consent boxes for me", "bool",
+               "Agree to the privacy policy, terms, data processing, background check and 'my information is accurate' boxes in your name. Boxes that state a fact (citizenship, 'I used no AI') or a cost (fees, bond, unpaid) are never ticked. Off = skip a job that requires one."),
             _f("Run settings", "questions", "fallback_yes_and_1", "Answer unknown questions with Yes / 1", "bool",
                "When neither your question_answers.csv nor AI has an answer: number questions get 1 and yes/no questions get Yes. Off = leave it empty and skip that job. Recommended off: these are guesses sent to an employer."),
             # --- advanced run options ---

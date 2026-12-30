@@ -499,6 +499,7 @@ def checkbox_question(bot, monkeypatch, visible_label, id=None, hidden_label=Non
 def test_an_attestation_checkbox_is_never_ticked(bot, monkeypatch, attestation):
     '''It ticked ANY unchecked box, which silently agreed to legal attestations the user
     never saw. There is no honest default for these.'''
+    monkeypatch.setattr(bot, "tick_consent_boxes", False)
     modal, mouse, box = checkbox_question(bot, monkeypatch, attestation)
 
     questions_list = bot.answer_questions(modal, set(), "Remote")
@@ -508,6 +509,43 @@ def test_an_attestation_checkbox_is_never_ticked(bot, monkeypatch, attestation):
     assert bot.unanswered_questions, "and it has to be reported so the job is skipped"
     assert attestation in next(iter(bot.unanswered_questions))   # the exact label, verbatim
     assert {checked for _, checked, kind, _ in questions_list if kind == "checkbox"} == {False}
+
+
+@pytest.mark.parametrize("label, ticked", [
+    ("I consent to a background check", True),
+    ("I agree to the terms and conditions", True),
+    ("I have read the privacy policy and allow my personal information to be processed", True),
+    ("I certify that the information provided is accurate", True),
+    ("I certify that I am a U.S. citizen", False),
+    ("I confirm that I am legally authorized to work in the United States", False),
+    ("I certify that I completed this application without the use of AI", False),
+    ("I confirm I completed this application myself", False),
+    ("I agree to pay the registration fee", False),
+    ("I understand this is an unpaid internship", False),
+    ("I confirm I have 5 years of experience", False),
+    ("I do not agree to the terms", False),
+    ("Please tick this box", False),
+])
+def test_consent_boxes_are_ticked_only_when_the_user_turned_it_on(bot, monkeypatch, label, ticked):
+    monkeypatch.setattr(bot, "tick_consent_boxes", True)
+    modal, mouse, box = checkbox_question(bot, monkeypatch, label)
+    clicks = []
+    box.click = lambda: clicks.append(label)
+
+    bot.answer_questions(modal, set(), "Remote")
+
+    assert bool(clicks) == ticked
+    assert bool(bot.unanswered_questions) != ticked
+
+
+def test_a_saved_no_beats_the_consent_setting(bot, monkeypatch):
+    monkeypatch.setattr(bot, "tick_consent_boxes", True)
+    monkeypatch.setattr(bot, "question_answer_bank", {"i consent to marketing messages": "No"})
+    modal, mouse, box = checkbox_question(bot, monkeypatch, "I consent to marketing messages")
+    clicks = []
+    box.click = lambda: clicks.append(1)
+    bot.answer_questions(modal, set(), "Remote")
+    assert not clicks
 
 
 def test_an_unclassifiable_checkbox_is_not_ticked_either(bot, monkeypatch):
@@ -730,3 +768,57 @@ def test_dropdown_fallback_picks_yes_but_never_forces_it_onto_other_options(bot,
 
     assert bot.fallback_answer("Which shift do you prefer?", ["Select an option", "Day", "Night"]) is None
     assert bot.fallback_answer("How many years of SQL experience?", ["0", "1", "2-4", "5+"]) == "1"
+
+
+# --------------------------- saved work experience is not a question ---------------
+class ExperienceDriver:
+    '''A form with one work experience entry open. `removable`: LinkedIn accepts the removal.'''
+    def __init__(self, bot, monkeypatch, dated=False, duplicate=True, removable=True):
+        self.bot, self.clicked, self.confirmed = bot, [], []
+        self.entry = {"remove": "delete button", "others": 5, "dated": dated,
+                      "duplicate": duplicate, "name": "Intern | Example Ltd"}
+        def confirm(driver, xpath, time=5.0, **kw):
+            self.confirmed.append(xpath)
+            if removable: self.entry = None
+        class Wait:
+            def __init__(self, driver, time): self.driver = driver
+            def until(self, check):
+                if not check(self.driver): raise bot.TimeoutException()
+        monkeypatch.setattr(bot, "driver", self)
+        monkeypatch.setattr(bot, "wait_xp_click", confirm)
+        monkeypatch.setattr(bot, "WebDriverWait", Wait)
+        monkeypatch.setattr(bot, "find_easy_apply_modal", lambda *a: self)
+        monkeypatch.setattr(bot, "print_lg", lambda *a, **k: None)
+
+    def find_elements(self, by, xpath): return []
+
+    def execute_script(self, script, *args):
+        if script == self.bot.OPEN_EXPERIENCE_JS: return self.entry
+        if "click()" in script: return self.clicked.append(args[0])
+        return ["a question"]
+
+
+def test_a_duplicate_job_without_dates_is_removed_and_confirmed(bot, monkeypatch):
+    form = ExperienceDriver(bot, monkeypatch)
+    assert bot.remove_undated_experience(form)
+    assert form.clicked == ["delete button"] and len(form.confirmed) == 1
+
+
+@pytest.mark.parametrize("entry", [{"dated": True}, {"duplicate": False}])
+def test_a_real_job_is_never_removed(bot, monkeypatch, entry):
+    form = ExperienceDriver(bot, monkeypatch, **entry)
+    assert not bot.remove_undated_experience(form)
+    assert not form.clicked and not form.confirmed
+
+
+def test_a_removal_linkedin_ignored_is_not_reported_as_done(bot, monkeypatch):
+    '''The first version said "deleted" while the confirmation box was still open.'''
+    assert not bot.remove_undated_experience(ExperienceDriver(bot, monkeypatch, removable=False))
+
+
+def test_an_open_job_entry_is_not_answered_as_questions(bot, monkeypatch):
+    '''The bot typed the current job over past ones here.'''
+    form = ExperienceDriver(bot, monkeypatch)
+    assert bot.form_question_elements(form) == []
+    form.entry = None
+    assert bot.form_question_elements(form) == ["a question"]

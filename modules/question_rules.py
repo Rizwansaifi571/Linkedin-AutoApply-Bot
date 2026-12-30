@@ -192,6 +192,25 @@ def asks_masters(label: str) -> bool:
 #<
 
 
+##> Consent boxes
+_consent = (r"\b(?:consents?|agree|acknowledge|certify|attest|authori[sz]e|terms|conditions|policy|privacy|accurate|accuracy|"
+            r"background check|drug (?:test|screen)\w*|true and (?:complete|correct)|i (?:understand|confirm|accept))\b")
+# A claim about the applicant that may be false, or a cost: agreeing in general does not cover these.
+_claim_or_cost = (r"\bcitizen|\bclearance\b|\beligib|\bvisa\b|\bsponsor|authori[sz]ed to work|right to work|\bconvicted\b"
+                  r"|years? of (?:\w+ )?experience|\bmyself\b|\bpersonally\b"
+                  r"|\b(?:no|not|never|without)\b[^.]{0,60}\b(?:ai|artificial intelligence|chatgpt|bots?|automat\w+|assistance)\b"
+                  r"|\bunpaid\b|\bfees?\b|\bdeposit\b|\bbond\b|non-?\s?compet")
+_refusal = r"^\W*(?:no\b|i (?:do not|don['’]t|decline|disagree)|disagree|decline)"
+
+
+def is_plain_consent(question: str, option: str = '') -> bool:
+    '''"I agree to the privacy policy" or "I certify this is accurate": yes. "I certify that I am a
+    U.S. citizen", "I used no AI", "I agree to pay a fee" and the option "I do not agree": no.'''
+    text = f'{question} {option}'.lower()
+    return bool(re.search(_consent, text)) and not re.search(_claim_or_cost, text) and not re.search(_refusal, option.lower())
+#<
+
+
 ##> Pay
 _pay_words = r'\b(?:salary|compensation|c?ctc|ectc|pay|stipend|lpa|remuneration)\b|\b(?:current|expected) package\b|\bin[- ]?hand\b'
 _foreign_money = r'\$|€|£|\b(?:usd|eur|euros?|gbp|pounds?|dollars?|omr|sar|aed|qar|kwd|bhd|sgd|cad|aud|riyals?|dirhams?|dinars?)\b'

@@ -32,6 +32,11 @@ question_review_file = "all excels/questions_to_review.csv"
 # your configured answers above, never this fallback.
 fallback_yes_and_1 = False         # True or False, Note: True or False are case-sensitive
 
+# Tick consent boxes for you: privacy policy, terms, data processing, background check, "my information is accurate".
+# Boxes that state a fact (citizenship, "I used no AI") or a cost (fees, bond, unpaid) are never ticked by this.
+# False = leave them empty, which makes the bot skip a job that requires one.
+tick_consent_boxes = False         # True or False, Note: True or False are case-sensitive
+
 # Give an relative path of your default resume to be uploaded. If file in not found, will continue using your previously uploaded resume in LinkedIn.
 default_resume_path = "all resumes/default/resume.pdf"      # (In Development)
 

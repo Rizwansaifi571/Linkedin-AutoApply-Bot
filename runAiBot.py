@@ -52,7 +52,7 @@ from modules.helpers import *
 from modules.clickers_and_finders import *
 from modules.validator import validate_config
 from modules import job_search, outreach
-from modules.question_rules import (normalise_question_text, question_key, countries_in, asks_abroad, job_is_abroad,
+from modules.question_rules import (is_plain_consent, normalise_question_text, question_key, countries_in, asks_abroad, job_is_abroad,
                                     asks_yes_or_no, needs_a_number, usable_answer, option_for_number, asks_masters,
                                     asks_foreign_pay, pay_question, plain_number)
 
@@ -1541,7 +1541,11 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                 # both are left alone and reported, exactly like the radio branch. An explicit
                 # CSV match is the user's stored decision and may select an ordinary option.
                 term = find_bad_word(f'{label_org} {answer}', attestation_terms)
-                if explicitly_checked and not term:
+                # `tick_consent_boxes` is the user agreeing in advance; a saved "No" still wins.
+                if tick_consent_boxes and not saved_answer_low and is_plain_consent(label_org, answer):
+                    explicitly_checked = True
+                    print_lg(f'Ticking the consent box "{label_org} {answer}" (tick_consent_boxes is on).')
+                if explicitly_checked and (tick_consent_boxes or not term):
                     # The native <input> is often visually hidden behind a styled label.
                     try: checkbox.click()
                     except (ElementNotInteractableException, ElementClickInterceptedException):
@@ -1687,6 +1691,46 @@ def nearest_text(element: WebElement, boundary: WebElement) -> str:
         return ""
 
 
+# The "Work experience" page lists the jobs from the user's profile. An entry without dates (a
+# broken copy LinkedIn kept from an earlier application) opens in an editor on Next. Those boxes
+# are not questions: answering them typed the current job over a past one with made-up dates.
+OPEN_EXPERIENCE_JS = r"""
+    const buttons = [...arguments[0].querySelectorAll('button')];
+    const remove = buttons.find(b => /^Delete experience$/i.test(b.textContent.trim()));
+    const others = buttons.filter(b => /^Edit, Work Experience/i.test(b.getAttribute('aria-label') || '')).length;
+    if (!remove || !others) return null;        // no editor, or it is the only job: nothing to protect
+    const from = [...arguments[0].querySelectorAll('select')].slice(0, 2);
+    const value = name => (arguments[0].querySelector(`input[aria-label="${name}"]`) || {}).value || '';
+    const plain = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const listed = [...arguments[0].innerText.matchAll(/\nCompany\n+([^\n]+)/g)].map(m => plain(m[1]));
+    return {remove, others, dated: from.length === 2 && from.every(s => s.value),
+            duplicate: !!plain(value('Company')) && listed.includes(plain(value('Company'))),
+            name: `${value('Your title')} | ${value('Company')}`};"""
+
+
+def remove_undated_experience(modal: WebElement) -> bool:
+    '''
+    Remove the work experience entry that is open for editing when it has no start date and the
+    same company is listed again on the page. LinkedIn asks to confirm, and removes it from this
+    application only: the profile is not changed. True once the entry is really gone.
+    '''
+    entry = driver.execute_script(OPEN_EXPERIENCE_JS, modal)
+    if not entry or entry["dated"]: return False
+    if not entry["duplicate"]:
+        print_lg(f'The work experience entry "{entry["name"]}" has no dates. Add them on your LinkedIn profile.')
+        return False
+    driver.execute_script("arguments[0].click();", entry["remove"])
+    wait_xp_click(driver, "//*[@role='dialog' or self::dialog][contains(., 'Remove from your application')]"
+                          "//button[normalize-space(.)='Remove']", 5)
+    try:
+        WebDriverWait(driver, 5).until(lambda d: not d.execute_script(OPEN_EXPERIENCE_JS, find_easy_apply_modal()))
+    except TimeoutException:
+        logger.warning('Could not remove the work experience entry "%s" from the form.', entry["name"])
+        return False
+    print_lg(f'Removed a duplicate work experience entry without dates from the form: "{entry["name"]}".')
+    return True
+
+
 def form_question_elements(modal: WebElement) -> list[WebElement]:
     '''
     One container per question in the Easy Apply form. The old form marked each with
@@ -1696,6 +1740,7 @@ def form_question_elements(modal: WebElement) -> list[WebElement]:
     '''
     old = modal.find_elements(By.XPATH, ".//div[@data-test-form-element]")
     if old: return old
+    if driver.execute_script(OPEN_EXPERIENCE_JS, modal): return []
     return driver.execute_script('''
         const root = arguments[0], out = [], seen = new Set();
         const add = e => { if (e && !seen.has(e)) { seen.add(e); out.push(e); } };
@@ -2221,6 +2266,11 @@ def apply_to_jobs(search_terms: list[str]) -> None:
                                         screenshot_name = screenshot(driver, job_id, "Failed at questions")
                                         errored = "stuck"
                                         raise Exception("Seems like stuck in a continuous loop of next, probably because of new questions.")
+                                    try: modal.tag_name
+                                    except StaleElementReferenceException: modal = find_easy_apply_modal()
+                                    if remove_undated_experience(modal):
+                                        next_counter -= 1       # not a question the form is stuck on
+                                        continue
                                     for attempt in range(4):
                                         try:
                                             questions_list = answer_questions(modal, questions_list, work_location, job_description=description)

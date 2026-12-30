@@ -17,7 +17,11 @@
 8. The result is saved to your history.
 
 Consent and certification checkboxes ("I certify", "I agree", "I consent to a background check")
-are never ticked for you.
+are not ticked for you, unless you turn on **Tick consent boxes for me**.
+
+The bot does not type into the past jobs LinkedIn lists under **Work experience**. If a job has no dates
+and the same company is listed again, the bot removes that copy from the application. Your LinkedIn
+profile is not changed.
 
 ## Review before sending
 

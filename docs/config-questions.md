@@ -52,7 +52,8 @@ rows are suppressed.
 
 CSV answers are used for dropdowns, radio buttons, text fields, textareas, and ordinary skill
 checkboxes. Legal consent, certification, background-check, and similar attestation checkboxes
-still require a manual click so the bot does not silently make a legal declaration for you.
+still require a manual click, unless you turn on `tick_consent_boxes`. Even then, a box that states a
+fact (citizenship, "I used no AI") or a cost (fees, bond, unpaid) is left for you.
 
 ## Work authorization
 
@@ -107,6 +108,7 @@ The tool reshapes these to fit the question it is asked:
 | Setting | Default | What it does |
 |---|---|---|
 | `pause_before_submit` | `True` | Pause on the final screen of every application so you can check it before it is sent. The dialog offers **Submit Application**, **Discard Application**, or **Disable Pause** (which turns pausing off for the rest of this run only). **Treated as `False` when `run_in_background = True`** |
+| `tick_consent_boxes` | `False` | Tick privacy, terms, data-processing, background-check and "my information is accurate" boxes for you. `False` leaves them empty and skips a job that requires one |
 | `fallback_yes_and_1` | `False` | Guess "Yes" or "1" when nothing else has an answer. `False` leaves the question empty and skips the job |
 | `pause_at_failed_question` | `True` | Pause and wait for you when the tool cannot confidently answer a question. If set to `False` the job is skipped. Also treated as `False` when `run_in_background = True` |
 | `overwrite_previous_answers` | `False` | The tool remembers the answer it gave to a question and reuses it. Set to `True` to overwrite a saved answer with the current config value. A question that LinkedIn filled in with an old answer nothing confirms then skips the job |

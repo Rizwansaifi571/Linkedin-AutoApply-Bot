@@ -31,7 +31,7 @@
 |---|---|
 | **Finds jobs** | Search by title, location, date, remote or on site, experience level and job type, or describe the job in your own words. Keep to certain companies or verified jobs. |
 | **Skips jobs** | By title, description, company, experience or visa rules. |
-| **Fills in forms** | Uploads your resume and answers the questions. New ones are saved for you to review. It never ticks a legal consent box. |
+| **Fills in forms** | Uploads your resume and answers the questions. New ones are saved for you to review. It only ticks legal consent boxes if you turn that on. |
 | **Answers with AI** | If you turn it on, it answers from the job description and your resume. |
 | **Shows progress** | Follow each job live and stop when you want. It stops by itself at LinkedIn's daily limit. |
 | **Company websites** | Saves the link so you can apply yourself, then mark it as applied. |

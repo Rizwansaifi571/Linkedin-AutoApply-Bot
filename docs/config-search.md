@@ -49,6 +49,7 @@ because LinkedIn's job search no longer has those filters.
 | `about_company_bad_words` | Skip a company if any of these words appear in its **About company** section. Example: `["Staffing", "Recruiting"]` |
 | `about_company_good_words` | Exceptions to the list above — apply anyway if the About company section contains one of these. Example: `["Robert Half", "Dice"]` |
 | `bad_words` | Skip a job if any of these words or phrases appear in its **job description**. Case-insensitive, matched as whole words/phrases. Example: `["US Citizen", "No C2C", "PHP", "polygraph", "Security Clearance"]` |
+| `title_must_have_words` | Apply only if the job **title** contains one of these words, e.g. `["Python", "AI", "Machine Learning"]`. LinkedIn fills every search with loosely related jobs, and this keeps them out. Empty means every title is allowed |
 | `title_bad_words` | Skip a job if its **title** contains one of these words. Use this for seniority, e.g. `["Senior", "Lead"]`: many junior jobs mention "senior engineers" in their description |
 | `security_clearance` | `False` means "I do not hold a clearance", and jobs mentioning clearance or polygraph are skipped. Matched as whole words, so "clearance sale" and "secretary" do not trigger it |
 | `did_masters` | `True` means you have a Master's degree. Jobs whose description contains the word "master" are then allowed up to `current_experience + 2` years of required experience |

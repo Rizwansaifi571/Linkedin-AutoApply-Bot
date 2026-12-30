@@ -120,7 +120,7 @@ failed_count = 0
 skip_count = 0
 dailyEasyApplyLimitReached = False
 
-re_experience = re.compile(r'[(]?\s*(\d+)\s*[)]?\s*[-to]*\s*\d*[+]*\s*year[s]?', re.IGNORECASE)
+re_experience = re.compile(r'[(]?\s*(\d+)\s*[)]?\s*[-–—to]*\s*\d*[+]*\s*year[s]?', re.IGNORECASE)
 
 desired_salary_lakhs = plain_number(desired_salary / 100000)
 desired_salary_monthly = plain_number(round(desired_salary / 12))
@@ -501,6 +501,7 @@ def unwanted_card(title: str, company: str) -> str | None:
     '''Why this result should be skipped without opening it, else None.'''
     word = find_bad_word(title, title_bad_words)
     if word: return f'the title contains "{word}"'
+    if title_must_have_words and not find_bad_word(title, title_must_have_words): return "the title has none of the words you want"
     if not job_search.company_wanted(company, companies): return "not one of the companies you want"
     return None
 

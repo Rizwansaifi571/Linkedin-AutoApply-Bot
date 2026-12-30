@@ -89,6 +89,9 @@ about_company_good_words = []      # (dynamic multiple search) or leave empty as
 # Skip a job when its TITLE contains one of these words. Better than `bad_words` for seniority: many junior jobs mention "senior engineers" in the description.
 title_bad_words = []               # (dynamic multiple search) or leave empty as []. Case Insensitive. Ex: ["Senior", "Lead", "Manager"]
 
+# Apply only when the job's TITLE contains one of these words. LinkedIn fills every search with loosely related jobs, and this keeps them out.
+title_must_have_words = []         # (dynamic multiple search) or leave empty as [] to allow every title. Case Insensitive. Ex: ["Python", "AI", "Machine Learning"]
+
 # Avoid applying to these companies if they have these bad words in their 'Job Description' section...  (In development)
 bad_words = ["US Citizen","USA Citizen","No C2C", "No Corp2Corp", ".NET", "Embedded Programming", "PHP", "Ruby", "CNC"]                     # (dynamic multiple search) or leave empty as []. Case Insensitive. Ex: ["word_1", "phrase 1", "word word", "polygraph", "US Citizenship", "Security Clearance"]
 

@@ -189,11 +189,32 @@ def test_stop_before_submit_setting_is_always_defined(bot):
 # ------------------ results skipped before they are opened ------------------
 def test_title_words_and_companies_are_checked_on_the_card(bot, monkeypatch):
     monkeypatch.setattr(bot, "title_bad_words", ["Senior", "Lead"])
+    monkeypatch.setattr(bot, "title_must_have_words", [])
     monkeypatch.setattr(bot, "companies", [])
     assert bot.unwanted_card("Senior Python Developer", "Acme") == 'the title contains "Senior"'
     assert bot.unwanted_card("Leadership Programme Developer", "Acme") is None
     monkeypatch.setattr(bot, "companies", ["Google"])
     assert bot.unwanted_card("Python Developer", "Acme") and not bot.unwanted_card("Python Developer", "Google")
+
+
+def test_only_titles_with_a_wanted_word_are_opened(bot, monkeypatch):
+    monkeypatch.setattr(bot, "companies", [])
+    monkeypatch.setattr(bot, "title_bad_words", ["Senior"])
+    monkeypatch.setattr(bot, "title_must_have_words", ["AI", "Python"])
+    assert bot.unwanted_card("AI/ML Engineer", "Acme") is None
+    assert bot.unwanted_card("Research Assistant – Physics", "Acme") == "the title has none of the words you want"
+    assert bot.unwanted_card("Maintenance Engineer", "Acme")            # "ai" inside a word does not count
+    assert bot.unwanted_card("Senior Python Developer", "Acme") == 'the title contains "Senior"'
+    monkeypatch.setattr(bot, "title_must_have_words", [])
+    assert bot.unwanted_card("Research Assistant – Physics", "Acme") is None
+
+
+@pytest.mark.parametrize("text, years", [
+    ("0-2 years of experience", 0), ("0–2 years of experience", 0), ("0–4+ years", 0),   # the long dash used to read as 2 and 4
+    ("2 – 6 Years", 2), ("3+ years", 3), ("1 to 3 years", 1),
+])
+def test_a_range_of_years_counts_from_its_lower_end(bot, text, years):
+    assert bot.extract_years_of_experience(text) == years
 
 
 def test_an_unwanted_card_is_counted_once(bot, monkeypatch):

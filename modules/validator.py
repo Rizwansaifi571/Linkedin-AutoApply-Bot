@@ -135,6 +135,7 @@ def validate_search() -> None | ValueError | TypeError:
     check_list(about_company_good_words, "about_company_good_words")
     check_list(bad_words, "bad_words")
     check_list(title_bad_words, "title_bad_words")
+    check_list(title_must_have_words, "title_must_have_words")
     check_boolean(security_clearance, "security_clearance")
     check_boolean(did_masters, "did_masters")
     check_int(current_experience, "current_experience", -1)

@@ -241,6 +241,8 @@ SCHEMA = [
                "Exceptions to the list above: apply anyway if the 'About company' section contains one of these words, comma-separated. Example: Robert Half."),
             _f("Filters", "search", "bad_words", "Skip jobs with these words", "list",
                "Skip a job if any of these words or phrases appear in its description, comma-separated and case-insensitive. Example: US Citizen, No C2C, PHP."),
+            _f("Filters", "search", "title_must_have_words", "Only job titles with these words", "list",
+               "Apply only if the job title contains one of these words. LinkedIn fills every search with loosely related jobs, and this keeps them out. Example: Python, AI, Machine Learning. Leave blank to allow every title."),
             _f("Filters", "search", "title_bad_words", "Skip job titles with these words", "list",
                "Skip a job if its title contains one of these words. Example: Senior, Lead, Manager. Use this for seniority: many junior jobs mention working with senior engineers in their description."),
             _f("Filters", "search", "skip_non_sponsoring_jobs", "Skip jobs that say they won't sponsor a visa", "bool",

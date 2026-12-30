@@ -1366,6 +1366,7 @@ def answer_questions(modal: WebElement, questions_list: set, work_location: str,
                 elif pay:
                     answer = {('current', 'month'): current_ctc_monthly, ('current', 'lakh'): current_ctc_lakhs, ('current', 'year'): current_ctc,
                               ('expected', 'month'): desired_salary_monthly, ('expected', 'lakh'): desired_salary_lakhs, ('expected', 'year'): desired_salary}[pay]
+                    if expected_stipend and pay == ('expected', 'month') and label_has(label, 'stipend'): answer = str(expected_stipend)
                 elif label_has(label, 'experience', 'years'):
                     # Only the total. "How many years of Kubernetes experience do you have?"
                     # and "...experience with Python?" ask about ONE skill, and the user's

@@ -88,6 +88,7 @@ those settings do nothing at all.
 | Setting | What it is |
 |---|---|
 | `desired_salary` | Numbers only, no quotes, e.g. `1200000`. Some companies only accept digits |
+| `expected_stipend` | Monthly stipend you expect for an internship, e.g. `30000`. `0` uses `desired_salary` divided by 12 |
 | `current_ctc` | Your current salary, numbers only, no quotes |
 | `notice_period` | Days, no quotes, e.g. `30` |
 

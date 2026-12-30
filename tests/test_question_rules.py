@@ -18,12 +18,27 @@ def applicant(bot, monkeypatch):    # noqa: F811
     for name, value in dict(country="India", current_city="Testpur", require_visa="No", legally_authorized="Yes",
                             us_citizenship="Other", did_masters=False, use_AI=False, print_lg=lambda *a, **k: None,
                             current_ctc="240000", current_ctc_monthly="20000", current_ctc_lakhs="2.4",
-                            desired_salary="480000", desired_salary_monthly="40000", desired_salary_lakhs="4.8").items():
+                            desired_salary="480000", desired_salary_monthly="40000", desired_salary_lakhs="4.8", expected_stipend=0).items():
         monkeypatch.setattr(bot, name, value)
 
 
 def set_bank(bot, monkeypatch, **rows):    # noqa: F811
     monkeypatch.setattr(bot, "question_answer_bank", {bot.normalise_question_text(q): a for q, a in rows.items()})
+
+
+# ------------------------------ expected stipend ------------------------------
+@pytest.mark.parametrize("question, stipend, answer", [
+    ("What stipend do you expect monthly? Keep it logical to increase your chances.", 15000, "15000"),
+    ("What stipend do you expect monthly?", 0, "40000"),            # not set: desired salary / 12
+    ("What is your expected monthly salary?", 15000, "40000"),
+    ("What was your previous stipend?", 15000, "20000"),
+])
+def test_the_expected_stipend_is_only_used_for_a_stipend(bot, monkeypatch, question, stipend, answer):    # noqa: F811
+    set_bank(bot, monkeypatch)
+    monkeypatch.setattr(bot, "expected_stipend", stipend)
+    modal, field = text_question(bot, monkeypatch, question)
+    bot.answer_questions(modal, set(), "Remote")
+    assert field.value == answer
 
 
 # ------------------------------ matching the answer bank ------------------------------

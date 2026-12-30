@@ -139,6 +139,8 @@ SCHEMA = [
                options=["U.S. Citizen/Permanent Resident", "Non-citizen allowed to work for any employer", "Non-citizen allowed to work for current employer", "Non-citizen seeking work authorization", "Canadian Citizen/Permanent Resident", "Other"]),
             _f("Profile", "questions", "desired_salary", "Desired salary", "number",
                "Your expected salary or CTC as a plain number (no currency symbols or commas), e.g. 100000. Some forms only accept numbers."),
+            _f("Profile", "questions", "expected_stipend", "Expected internship stipend (monthly)", "number",
+               "The monthly amount to enter when a form asks what stipend you expect. 0 uses your desired salary divided by 12."),
             _f("Profile", "questions", "current_ctc", "Current salary", "number",
                "Your current salary or CTC as a plain number, e.g. 80000."),
             _f("Profile", "questions", "notice_period", "Notice period (days)", "number",

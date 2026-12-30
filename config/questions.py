@@ -64,6 +64,9 @@ us_citizenship = "U.S. Citizen/Permanent Resident"
 
 ## SOME ANNOYING QUESTIONS BY COMPANIES 🫠 ##
 
+# What monthly stipend do you expect for an internship? 0 = your desired salary divided by 12
+expected_stipend = 0              # 0, 20000, 30000 and so on... Do NOT use quotes
+
 # What to enter in your desired salary question (American and European), What is your expected CTC (South Asian and others)?, only enter in numbers as some companies only allow numbers,
 desired_salary = 1200000          # 80000, 90000, 100000 or 120000 and so on... Do NOT use quotes
 '''

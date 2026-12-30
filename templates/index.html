@@ -145,13 +145,16 @@
         .act.message { background: var(--mint-bg); color: var(--mint); } .act.follow_up { background: var(--violet-bg); color: var(--violet); } .act.withdraw { background: var(--red-bg); color: var(--red); }
         .act.quiet { background: var(--line); color: var(--ink); }
         .does { display: flex; gap: 8px; }
+        .later { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px; border: 1.5px dashed var(--field); border-radius: 11px; background: none; color: var(--soft); font-weight: 600; font-size: 14px; white-space: nowrap; }
+        .later:hover { color: var(--ink); border-color: var(--accent); }
+        .later svg { width: 15px; height: 15px; stroke-width: 2.5; }
         .does .open { width: 38px; padding: 0; } .does .open span { display: none; }
         .pickall { display: flex; align-items: center; gap: 14px; margin: 14px 0 10px; padding: 0 20px; min-height: 30px; font-weight: 650; }
         .pickall label { display: flex; align-items: center; gap: 14px; cursor: pointer; }
         .pick { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 2px solid var(--field); border-radius: 8px; background: var(--surface) center / 16px no-repeat; cursor: pointer; }
         .pick:hover { border-color: var(--accent); }
         .pick:checked { border-color: #2323c9; background-color: #2323c9; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 13 4.5 4.5L19 7'/%3E%3C/svg%3E"); }
-        .pick:disabled { opacity: .3; cursor: not-allowed; }
+        .pick:disabled, .pick[aria-disabled=true] { opacity: .3; cursor: not-allowed; }
         .human { display: grid; grid-template-columns: 24px 46px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 14px 20px; transition: background .18s; }
         .human + .human { border-top: 1px solid var(--line); }
         .human:hover { background: var(--raised); }
@@ -246,7 +249,7 @@
             .people { grid-column: 1 / -1; }
             .tabs { flex: 1 1 100%; } .tabs button { flex: 1; }
             .sync { flex: 1; justify-content: space-between; }
-            .act, .person .act { height: 44px; }
+            .act, .person .act, .later { height: 44px; }
             .does .open { width: 44px; height: 44px; }
             .job .person { grid-template-columns: 40px minmax(0, 1fr); } .job .person .does { grid-column: 2; margin-top: 8px; }
             .human { grid-template-columns: 24px minmax(0, 1fr); padding: 14px; gap: 6px 12px; align-items: start; }
@@ -387,17 +390,11 @@
                 withdraw: { label: 'Withdraw', icon: 'undo', noun: 'request', verb: 'Withdraw', doing: 'Withdrawing requests' },
                 refresh: { doing: 'Refreshing from LinkedIn' }
             };
-            var OLD_DAYS = 21, DUE_DAYS = 5;
+            var OLD_DAYS = 21;
 
-            function hasStatus(job, test) { return job.People.some(function (p) { return test.test(p.Status); }); }
             var VIEWS = [
                 { id: '', label: 'All jobs', test: function () { return true; } },
                 { id: 'people', label: 'With a contact', test: function (j) { return j.People.length > 0; } },
-                { id: 'todo', label: 'To contact', test: function (j) { return j.People.some(needsContact); } },
-                { id: 'sent', label: 'Requests sent', test: function (j) { return hasStatus(j, /^(Invited|Request pending|Unconfirmed)/); } },
-                { id: 'connected', label: 'Connected', test: function (j) { return hasStatus(j, /^Connected/); } },
-                { id: 'messaged', label: 'Messaged', test: function (j) { return hasStatus(j, /^(Messaged|Followed up)/); } },
-                { id: 'replied', label: 'Replied', test: function (j) { return hasStatus(j, /^Replied/); } },
                 { id: 'pending', label: 'Waiting for you to apply', test: function (j) { return !j.when; } }
             ];
 
@@ -409,7 +406,7 @@
                 { id: 'old', label: 'Waiting 3+ weeks', extra: true, test: function (p) { return waiting(p) && p.Sent && daysSince(p.Sent) >= OLD_DAYS; } },
                 { id: 'connected', label: 'Connected', test: is(/^Connected/) },
                 { id: 'messaged', label: 'Messaged', test: is(/^(Messaged|Followed up)/) },
-                { id: 'due', label: 'Follow-up due', extra: true, test: function (p) { return p.Can.indexOf('follow_up') >= 0 && daysSince(p.Date.slice(0, 10)) >= DUE_DAYS; } },
+                { id: 'due', label: 'Follow up', test: function (p) { return p.Can.indexOf('follow_up') >= 0; } },        // the messaged ones who had time to answer
                 { id: 'replied', label: 'Replied', test: is(/^Replied/) },
                 { id: 'withdrawn', label: 'Withdrawn', test: is(/^Withdrawn/) }
             ];
@@ -480,6 +477,19 @@
                 head.appendChild(el('h2', '', day ? 'Applied ' + when : title));
                 head.appendChild(el('span', '', (day ? dayName(fromKey(day)) + ', ' : '') + total));
             }
+            // Why nothing can be done with a person right now: [short, for the row; long, when they ask].
+            function why(p) {
+                if (p.Why === 'wait') {
+                    var day = p.From.slice(0, 10), n = -daysSince(day), again = p.Status === 'Withdrawn';
+                    var when = n <= 0 ? 'today at ' + p.From.slice(11) : n === 1 ? 'tomorrow' : 'on ' + dayName(fromKey(day)).replace(/ \d{4}$/, '');
+                    return [(again ? 'Connect again ' : 'Follow up ') + when, again
+                        ? 'You withdrew the request to ' + p.Name + '. LinkedIn blocks a new one for up to 3 weeks, so you can connect again ' + when + '.'
+                        : 'You wrote to ' + p.Name + ' ' + ago(p.Date.slice(0, 10)) + '. Give them time to answer: you can follow up ' + when + '.'];
+                }
+                return { replied: ['Answer on LinkedIn', p.Name + ' replied to you. Continue the conversation yourself on LinkedIn.'],
+                         no_job: ['No job linked', p.Name + ' is not linked to a job you applied to, so there is nothing to write about.'],
+                         no_profile: ['No profile link', 'There is no LinkedIn profile link for ' + p.Name + '.'] }[p.Why];
+            }
             function isPeople() { return state.tab === 'people'; }
             function views() { return isPeople() ? PEOPLE_VIEWS : VIEWS; }
 
@@ -530,6 +540,12 @@
                     b.addEventListener('click', function () { ask(name, [person]); });
                     box.appendChild(b);
                 });
+                if (!person.Can.length && person.Why) {
+                    var reason = why(person), later = box.appendChild(el('button', 'later')); later.type = 'button'; later.title = reason[1];
+                    if (person.Why === 'wait') later.appendChild(icon('clock'));
+                    later.appendChild(document.createTextNode(reason[0]));
+                    later.addEventListener('click', function () { notice(reason[1]); });
+                }
                 if (safe(person.Link)) box.appendChild(openButton(person));
                 return box;
             }
@@ -558,7 +574,11 @@
             // The People tab: the same person, with a tick box and the jobs they belong to.
             function humanNode(person) {
                 var li = el('li', 'human'), tick = el('input', 'pick'), inner = personNode(person), middle = inner.children[1], job = person.Jobs[person.Jobs.length - 1];
-                tick.type = 'checkbox'; tick.checked = !!picked[person.Key]; tick.disabled = !person.Can.length;
+                tick.type = 'checkbox'; tick.checked = !!picked[person.Key];
+                if (!person.Can.length) {                                                     // still clickable, to say why
+                    tick.setAttribute('aria-disabled', 'true'); tick.title = why(person)[1];
+                    tick.addEventListener('click', function (e) { e.preventDefault(); notice(why(person)[1]); });
+                }
                 tick.setAttribute('aria-label', 'Select ' + person.Name);
                 li.classList.toggle('picked', tick.checked);
                 tick.addEventListener('change', function () { pick([person], tick.checked); li.classList.toggle('picked', tick.checked); });
@@ -577,7 +597,9 @@
                 all.type = 'checkbox'; all.id = 'pickAll'; all.disabled = !able.length;
                 all.checked = able.length > 0 && able.every(function (p) { return picked[p.Key]; });
                 all.addEventListener('change', function () { pick(able, all.checked); renderPeople(); $('pickAll').focus(); });
-                label.appendChild(document.createTextNode('Select all ' + number(able.length)));
+                var next = shown.filter(function (p) { return p.Why === 'wait'; }).sort(function (a, b) { return a.From < b.From ? -1 : 1; })[0];
+                label.appendChild(document.createTextNode(able.length ? 'Select all ' + number(able.length) + (able.length < shown.length ? ' of ' + number(shown.length) + ' (the others can\'t be contacted now)' : '')
+                    : 'Nobody to select right now.' + (next ? ' First one: ' + why(next)[0].replace(/^./, function (c) { return c.toLowerCase(); }) + '.' : '')));
                 var group = null, current = null, totals = {};
                 shown.forEach(function (p) { var s = section(p); totals[s] = (totals[s] || 0) + 1; });
                 shown.slice(0, limit).forEach(function (p) {
@@ -872,7 +894,7 @@
                 $('refresh').disabled = info.running;
                 $('window').hidden = !info.browser_open;
                 $('tallies').textContent = '';
-                [['Waiting for an answer', 'sent'], ['Waiting 3+ weeks', 'old'], ['Connected', 'connected'], ['Messaged', 'messaged'], ['Follow-up due', 'due'], ['Replied', 'replied']].forEach(function (row) {
+                [['Waiting for an answer', 'sent'], ['Waiting 3+ weeks', 'old'], ['Connected', 'connected'], ['Messaged', 'messaged'], ['Ready for a follow-up', 'due'], ['Replied', 'replied']].forEach(function (row) {
                     var view = PEOPLE_VIEWS.filter(function (v) { return v.id === row[1]; })[0], n = people.filter(view.test).length;
                     var b = $('tallies').appendChild(el('button', '', row[0])); b.type = 'button'; b.appendChild(el('em', '', number(n)));
                     b.addEventListener('click', function () { reset(); state.tab = 'people'; state.view = row[1]; update(); toTop(); });
@@ -944,7 +966,7 @@
 
                 if (isPeople() && !people.length) showEmpty('No people yet', 'Hiring contacts of the jobs you apply to appear here. Refresh from LinkedIn to add the requests you already sent.', 'Refresh from LinkedIn', function () { begin({ action: 'refresh' }); });
                 else if (!isPeople() && !jobs.length) showEmpty('No applications yet', 'Start the bot from the control panel. Every job it applies to appears here.', 'Open control panel', function () { location.href = '/'; });
-                else if (!shown.length) showEmpty(isPeople() ? 'Nobody here' : 'No jobs match', isPeople() ? 'The numbers above show which list has people.' : 'Try a different search or remove a filter.', 'Clear filters', clearFilters);
+                else if (!shown.length) showEmpty(isPeople() ? 'Nobody here' : 'No jobs match', view.id === 'due' && !state.q ? 'People appear here 3 days after your message if they have not replied. Each person in Messaged shows their date.' : isPeople() ? 'The numbers above show which list has people.' : 'Try a different search or remove a filter.', 'Clear filters', clearFilters);
                 else if (isPeople()) renderPeople();
                 else renderList();
 
@@ -997,6 +1019,7 @@
             if (!/^(\d{4}-\d\d-\d\d)?$/.test(state.day)) state.day = '';
 
             if (state.tab !== 'people') state.tab = '';
+            if (!views().some(function (v) { return v.id === state.view; })) state.view = '';      // an old bookmark
 
             $('views').addEventListener('click', function (e) {
                 var b = e.target.closest('button'); if (!b) return;

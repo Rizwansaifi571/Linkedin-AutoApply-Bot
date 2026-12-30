@@ -50,18 +50,21 @@ def is_profile(link: str) -> bool:
     return parts.scheme == "https" and (parts.hostname or "").endswith("linkedin.com") and parts.path.startswith("/in/")
 
 
-def _allowed(person: dict, now: datetime) -> list[str]:
-    '''What the panel may offer for this person.'''
-    if not is_profile(person["Link"]): return []
+def _allowed(person: dict, now: datetime) -> tuple[list[str], str, str]:
+    '''
+    What the panel may offer for this person: (actions, why there are none, when that ends).
+    Why is "no_profile", "no_job", "replied" or "wait"; only "wait" has an end.
+    '''
+    if not is_profile(person["Link"]): return [], "no_profile", ""
     status = person["Status"]
-    if status in (INVITED_WITH_NOTE, INVITED, PENDING, UNCONFIRMED): return ["withdraw"]
-    if not person["Jobs"]: return []                    # the texts are about a job
-    if status == CONNECTED: return ["message"]
-    if status == REPLIED: return []                     # a real conversation: answer that yourself
+    if status in (INVITED_WITH_NOTE, INVITED, PENDING, UNCONFIRMED): return ["withdraw"], "", ""
+    if not person["Jobs"]: return [], "no_job", ""      # the texts are about a job
+    if status == CONNECTED: return ["message"], "", ""
+    if status == REPLIED: return [], "replied", ""      # a real conversation: answer that yourself
     wait = {WITHDRAWN: RESEND_DAYS, MESSAGED: FOLLOW_UP_DAYS, FOLLOWED_UP: FOLLOW_UP_DAYS}.get(status)
-    if wait and person["Date"] > (now - timedelta(days=wait)).strftime("%Y-%m-%d %H:%M:%S"): return []
-    if status in (MESSAGED, FOLLOWED_UP): return ["follow_up"]
-    return ["connect"]
+    if wait and person["Date"] > (now - timedelta(days=wait)).strftime("%Y-%m-%d %H:%M:%S"):
+        return [], "wait", (datetime.fromisoformat(person["Date"]) + timedelta(days=wait)).strftime("%Y-%m-%d %H:%M")
+    return ["follow_up" if status in (MESSAGED, FOLLOWED_UP) else "connect"], "", ""
 
 
 def build_people(jobs: list[dict], rows: list[dict], network: dict, now: datetime | None = None) -> dict[str, dict]:
@@ -117,7 +120,7 @@ def build_people(jobs: list[dict], rows: list[dict], network: dict, now: datetim
     now = now or datetime.now()
     for p in people.values():
         if p["Degree"] == "1st" and p["Status"] in (NOT_CONTACTED, FAILED): p["Status"] = CONNECTED
-        p["Can"] = _allowed(p, now)
+        p["Can"], p["Why"], p["From"] = _allowed(p, now)
     return people
 
 

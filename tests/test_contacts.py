@@ -172,7 +172,15 @@ def test_withdraw_clicks_the_button_of_exactly_that_person(monkeypatch):
 
 # -------------------------------- follow-ups -------------------------------
 def test_no_follow_up_within_three_days():
-    assert jane([row("Messaged", "2026-12-27 10:00:00")])["Can"] == []
+    p = jane([row("Messaged", "2026-12-27 10:00:00")])
+    assert (p["Can"], p["Why"], p["From"]) == ([], "wait", "2026-12-30 10:00")
+
+
+@pytest.mark.parametrize("rows, jobs, why", [([row("Replied")], [JOB], "replied"), ([row("Withdrawn")], [], "no_job"),
+                                             ([row("Messaged", link="https://x.example/in/jane-doe/")], [JOB], "no_profile"), ([row("Messaged")], [JOB], "")])
+def test_the_page_can_say_why_nothing_is_offered(rows, jobs, why):
+    p = jane(rows, jobs=jobs)
+    assert (p["Why"], p["From"], bool(p["Can"])) == (why, "", not why)
 
 
 def test_unconfirmed_message_counts_as_sent():

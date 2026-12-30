@@ -222,7 +222,8 @@ def send_invite(driver: WebDriver, contact: dict, note_for, allow_without_note: 
 
 
 # Who wrote the last message of the conversation the message box belongs to. Given a text we sent:
-# 'them' when they wrote anything after it, even if we answered since.
+# 'them' when they wrote anything after it, even if we answered since. LinkedIn shows the newest
+# message first and the earlier ones a moment later, so '' (keep waiting) until ours is there.
 _LAST_WRITER_JS = r"""
     let box = document.querySelector("div.msg-form__contenteditable[contenteditable='true']");
     while (box && !box.querySelector('.msg-s-message-list-content')) box = box.parentElement;
@@ -230,8 +231,10 @@ _LAST_WRITER_JS = r"""
     if (!all.length) return '';
     const theirs = e => e.classList.contains('msg-s-event-listitem--other'), squeeze = s => (s || '').replace(/\s+/g, '');
     const sent = squeeze(arguments[0]).slice(0, 80);
-    const ours = sent ? all.findLastIndex(e => !theirs(e) && squeeze(e.textContent).includes(sent)) : -1;
-    return (ours < 0 ? all.slice(-1) : all.slice(ours + 1)).some(theirs) ? 'them' : 'me';"""
+    if (theirs(all[all.length - 1])) return 'them';
+    if (!sent) return 'me';
+    const ours = all.findLastIndex(e => !theirs(e) && squeeze(e.textContent).includes(sent));
+    return ours < 0 ? '' : all.slice(ours + 1).some(theirs) ? 'them' : 'me';"""
 
 
 def send_message(driver: WebDriver, contact: dict, text: str, follow_up: bool = False) -> str:

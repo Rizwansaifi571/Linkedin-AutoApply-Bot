@@ -5,7 +5,7 @@ License:    MIT License
 GitHub:     https://github.com/Rizwansaifi571/Linkedin-AutoApply-Bot
 
 Contacts the people picked on the applied-jobs page: sends connection requests or messages,
-withdraws requests, or refreshes who is pending and who accepted. app.py starts this with a
+withdraws requests, or refreshes who is pending, who accepted and who replied. app.py starts this with a
 task file; it is not meant to be run by hand. The LinkedIn window stays open and waits for the
 next task until it is closed, or app.py ends or needs the browser for the bot: both use the
 same browser profile, so they never run at the same time.
@@ -24,6 +24,7 @@ from selenium.common.exceptions import NoSuchWindowException, WebDriverException
 from modules import contacts, outreach
 
 GAP = (8, 20)               # seconds between two people
+MOST_REPLIES = 25           # conversations opened per refresh, newest first
 
 
 class Progress:
@@ -43,15 +44,36 @@ class Progress:
         self.save()
 
 
-def refresh(driver, folder: str, wanted: set[str]) -> str:
-    '''Save who is pending and which of the `wanted` people are connections now.'''
+def check_replies(driver, folder: str, messaged: list[dict], message_urls: dict[str, str]) -> str:
+    '''Record which of the `messaged` people wrote back. Returns a sentence about it.'''
+    replied, unread = [], 0
+    newest = sorted(messaged, key=lambda p: p["Date"], reverse=True)[:MOST_REPLIES]
+    for person in newest:
+        url = message_urls.get(person["Key"]) or person["MessageUrl"] or outreach.find_message_url(driver, person["Link"])
+        answer = outreach.has_replied(driver, url, person["Message"]) if url else None
+        if answer is None: unread += 1
+        if answer:
+            contact = {"name": person["Name"], "link": person["Link"], "degree": "1st", "headline": person["Headline"]}
+            outreach.record_outreach(os.path.join(folder, "outreach_history.csv"), person["Jobs"][-1]["Job_ID"] if person["Jobs"] else "",
+                                     contact, contacts.REPLIED)
+            replied.append(person["Name"].strip())
+        outreach.buffer(2)
+    text = f" New replies: {', '.join(replied) or 'none'}."
+    if unread: text += f" Conversations that did not load: {unread}."
+    if len(messaged) > len(newest): text += f" Only your {MOST_REPLIES} newest conversations were checked."
+    return text
+
+
+def refresh(driver, folder: str, wanted: set[str], messaged: list[dict]) -> str:
+    '''Save who is pending, which of the `wanted` people are connections now and who of the `messaged` replied.'''
     started = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     pending = outreach.read_pending_invites(driver)
     if not pending and "no sent invitations" not in outreach._visible_text(driver, "main").lower():
         return "LinkedIn's list of sent requests did not load. Nothing was changed, try again."
     connections = outreach.read_connections(driver, wanted)
     contacts.save_json(os.path.join(folder, "linkedin_network.json"), {"synced_at": started, "pending": pending, "connections": connections})
-    return f"Pending requests on LinkedIn: {len(pending)}. Hiring contacts you are connected to: {len(connections)}."
+    return f"Pending requests on LinkedIn: {len(pending)}. Hiring contacts you are connected to: {len(connections)}." \
+        + check_replies(driver, folder, messaged, {contacts.profile_key(c["link"]): c["message_url"] for c in connections})
 
 
 def run_task(driver, task: dict, people: list[dict], progress: Progress, folder: str, my_name: str, daily_limit: int,
@@ -123,7 +145,7 @@ def do_task(bot, task: dict, progress: Progress, folder: str, stopped) -> None:
         bot.driver.get("https://www.linkedin.com/login")            # goes to the feed when signed in
         if not bot.is_logged_in_LN(): bot.login_LN()
         bot.keep_page_active()
-        if task["action"] == "refresh": message = refresh(bot.driver, folder, set(task["known"]))
+        if task["action"] == "refresh": message = refresh(bot.driver, folder, set(task["known"]), task["messaged"])
         else: message = run_task(bot.driver, task, task["people"], progress, folder, task["my_name"], task["daily_limit"], stopped)
     except (OSError, csv.Error) as e:
         message = "The outreach file could not be written. Close it if it is open in Excel, then try again."

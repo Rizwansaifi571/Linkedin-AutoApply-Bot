@@ -257,3 +257,22 @@ def test_worker_passes_the_job(work, monkeypatch):
     monkeypatch.setattr(outreach, "contact_person", lambda _d, contact, *a, **k: (seen.append(contact["job_id"]), (outreach.INVITED, ""))[1])
     work("connect", count=2)
     assert seen == ["0", "1"]
+
+
+# --------------------------------- replies ---------------------------------
+def test_refresh_moves_people_who_wrote_back_to_replied(api, monkeypatch):
+    path = str(api.folder / "outreach_history.csv")
+    for i in range(3):
+        outreach.record_outreach(path, str(i), {"name": f"P{i}", "link": f"https://www.linkedin.com/in/p{i}/", "degree": "1st"}, outreach.MESSAGED, "Hi")
+    assert api.post("/api/outreach", json={"action": "refresh"}).status_code == 200
+    task = contacts.load_json(str(api.folder / "outreach_task.json"))
+    answers = {"u0": True, "u1": False, "u2": None}                    # None: the conversation did not load
+    monkeypatch.setattr(outreach, "read_pending_invites", lambda _: [{"name": "x", "link": "https://www.linkedin.com/in/x/"}])
+    monkeypatch.setattr(outreach, "read_connections", lambda *_: [{"link": f"https://www.linkedin.com/in/p{i}/", "message_url": f"u{i}"} for i in range(3)])
+    monkeypatch.setattr(outreach, "has_replied", lambda _d, url, sent: answers[url])
+    monkeypatch.setattr(outreach, "buffer", lambda *_: None)
+    message = runOutreach.refresh(Driver(), str(api.folder), set(task["known"]), task["messaged"])
+    assert "New replies: P0." in message and "did not load: 1" in message
+    people = {p["Key"]: p for p in api.get("/api/outreach").get_json()["people"]}
+    assert [people[f"in/p{i}"]["Status"] for i in range(3)] == ["Replied", "Messaged", "Messaged"]
+    assert people["in/p0"]["Message"] == "Hi"                          # what was sent can still be read

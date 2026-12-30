@@ -447,6 +447,7 @@ def api_outreach_start():
             "daily_limit": _effective_config()['settings']['max_connect_requests_per_day']}
     if action == 'refresh':
         task["known"] = list(known)
+        task["messaged"] = [p for p in known.values() if p["Status"] in (contacts.MESSAGED, contacts.FOLLOWED_UP)]
     else:
         keys = data.get('keys') if isinstance(data.get('keys'), list) else []
         task["people"] = [known[k] for k in dict.fromkeys(map(str, keys)) if k in known and action in known[k]["Can"]]

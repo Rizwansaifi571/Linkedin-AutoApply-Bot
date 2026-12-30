@@ -376,7 +376,7 @@
             // Status text comes from modules/outreach.py.
             var STATUS = {
                 'Invited with note': ['blue', 'send', 'Request sent with note'], 'Invited without note': ['violet', 'send', 'Request sent, no note'],
-                'Request pending': ['amber', 'clock', 'Request pending'], 'Connected': ['mint', 'check'], 'Messaged': ['mint', 'send'], 'Followed up': ['mint', 'again'], 'Replied': ['orange', 'check', 'Replied to you'],
+                'Request pending': ['amber', 'clock', 'Request sent by hand'], 'Connected': ['mint', 'check'], 'Messaged': ['mint', 'send'], 'Followed up': ['mint', 'again'], 'Replied': ['orange', 'check', 'Replied to you'],
                 'Withdrawn': ['', 'undo'], 'Unconfirmed': ['amber', 'alert'], 'Failed': ['red', 'alert']
             };
             // What can be done with a person. The server decides who gets which (modules/contacts.py).
@@ -394,25 +394,22 @@
                 { id: '', label: 'All jobs', test: function () { return true; } },
                 { id: 'people', label: 'With a contact', test: function (j) { return j.People.length > 0; } },
                 { id: 'todo', label: 'To contact', test: function (j) { return j.People.some(needsContact); } },
-                { id: 'note', label: 'Sent with note', test: function (j) { return hasStatus(j, /^Invited with note/); } },
-                { id: 'nonote', label: 'Sent without note', test: function (j) { return hasStatus(j, /^Invited without/); } },
+                { id: 'sent', label: 'Requests sent', test: function (j) { return hasStatus(j, /^(Invited|Request pending|Unconfirmed)/); } },
                 { id: 'connected', label: 'Connected', test: function (j) { return hasStatus(j, /^Connected/); } },
                 { id: 'messaged', label: 'Messaged', test: function (j) { return hasStatus(j, /^(Messaged|Followed up)/); } },
+                { id: 'replied', label: 'Replied', test: function (j) { return hasStatus(j, /^Replied/); } },
                 { id: 'pending', label: 'Waiting for you to apply', test: function (j) { return !j.when; } }
             ];
 
             function is(test) { return function (p) { return test.test(p.Status); }; }
             var PEOPLE_VIEWS = [
-                { id: '', label: 'Everyone', test: function () { return true; } },
-                { id: 'todo', label: 'To contact', test: needsContact },
-                { id: 'note', label: 'Sent with note', test: is(/^Invited with note/) },
-                { id: 'nonote', label: 'Sent without note', test: is(/^Invited without/) },
-                { id: 'waiting', label: 'Waiting for an answer', extra: true, test: function (p) { return waiting(p); } },   // opened from the side card
-                { id: 'hand', label: 'Sent by hand', test: is(/^Request pending/) },
-                { id: 'old', label: 'Waiting 3+ weeks', test: function (p) { return waiting(p) && p.Sent && daysSince(p.Sent) >= OLD_DAYS; } },
+                // Every status is in one of these. The `extra` ones are parts of another, opened from the side card.
+                { id: '', label: 'Connect', test: needsContact },
+                { id: 'sent', label: 'Requests sent', test: is(/^(Invited|Request pending|Unconfirmed)/) },
+                { id: 'old', label: 'Waiting 3+ weeks', extra: true, test: function (p) { return waiting(p) && p.Sent && daysSince(p.Sent) >= OLD_DAYS; } },
                 { id: 'connected', label: 'Connected', test: is(/^Connected/) },
                 { id: 'messaged', label: 'Messaged', test: is(/^(Messaged|Followed up)/) },
-                { id: 'due', label: 'Follow-up due', test: function (p) { return p.Can.indexOf('follow_up') >= 0 && daysSince(p.Date.slice(0, 10)) >= DUE_DAYS; } },
+                { id: 'due', label: 'Follow-up due', extra: true, test: function (p) { return p.Can.indexOf('follow_up') >= 0 && daysSince(p.Date.slice(0, 10)) >= DUE_DAYS; } },
                 { id: 'replied', label: 'Replied', test: is(/^Replied/) },
                 { id: 'withdrawn', label: 'Withdrawn', test: is(/^Withdrawn/) }
             ];
@@ -461,12 +458,9 @@
             }
             function dayKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
             function fromKey(key) { var p = key.split('-'); return new Date(p[0], p[1] - 1, p[2]); }
-            function dayName(d, long) {
-                var today = new Date(), yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-                if (long && dayKey(d) === dayKey(today)) return 'Today';
-                if (long && dayKey(d) === dayKey(yesterday)) return 'Yesterday';
-                var o = { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short' };
-                if (d.getFullYear() !== today.getFullYear()) o.year = 'numeric';
+            function dayName(d) {
+                var o = { weekday: 'short', day: 'numeric', month: 'short' };
+                if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
                 return d.toLocaleDateString('en-GB', o);
             }
             function notice(text) {
@@ -479,6 +473,12 @@
             function ago(day) {
                 var n = daysSince(day);
                 return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 14 ? n + ' days ago' : n < 60 ? Math.floor(n / 7) + ' weeks ago' : Math.floor(n / 30) + ' months ago';
+            }
+            // The heading above everything that was applied to on one day.
+            function dayHead(list, day, title, total) {
+                var head = list.appendChild(el('div', 'day')), when = day ? ago(day) : '';
+                head.appendChild(el('h2', '', day ? 'Applied ' + when : title));
+                head.appendChild(el('span', '', (day ? dayName(fromKey(day)) + ', ' : '') + total));
             }
             function isPeople() { return state.tab === 'people'; }
             function views() { return isPeople() ? PEOPLE_VIEWS : VIEWS; }
@@ -578,8 +578,17 @@
                 all.checked = able.length > 0 && able.every(function (p) { return picked[p.Key]; });
                 all.addEventListener('change', function () { pick(able, all.checked); renderPeople(); $('pickAll').focus(); });
                 label.appendChild(document.createTextNode('Select all ' + number(able.length)));
-                var group = list.appendChild(el('ul', 'group'));
-                shown.slice(0, limit).forEach(function (p) { group.appendChild(humanNode(p)); });
+                var group = null, current = null, totals = {};
+                shown.forEach(function (p) { var s = section(p); totals[s] = (totals[s] || 0) + 1; });
+                shown.slice(0, limit).forEach(function (p) {
+                    var s = section(p);
+                    if (s !== current) {
+                        current = s;
+                        dayHead(list, /^\d/.test(s) ? s : '', s, totals[s] === 1 ? '1 person' : number(totals[s]) + ' people');
+                        group = list.appendChild(el('ul', 'group'));
+                    }
+                    group.appendChild(humanNode(p));
+                });
                 showMore();
             }
 
@@ -706,7 +715,7 @@
                 words.appendChild(el('h2', '', !over ? ACTIONS[p.action].doing : p.action === 'refresh' ? (p.message ? 'Refreshed' : 'Refresh finished') : good + ' of ' + p.total + ' done'));
                 if (over && p.action === 'refresh' && !/^Pending/.test(p.message)) words.firstChild.textContent = 'Not refreshed';
                 words.appendChild(el('p', '', over ? (p.finished ? p.message : 'It stopped unexpectedly. The details are in outreach_run.log in the "all excels" folder.')
-                    : p.action === 'refresh' ? 'Reading your sent requests and newest connections. Nothing is sent.' : results.length + ' of ' + p.total + '. There is a short pause between people.'));
+                    : p.action === 'refresh' ? 'Reading your sent requests, newest connections and replies. Nothing is sent.' : results.length + ' of ' + p.total + '. There is a short pause between people.'));
                 b.type = 'button'; b.hidden = !over && p.action === 'refresh';
                 b.addEventListener('click', function () {
                     if (over) { watching = false; drawProgress(); return; }
@@ -771,9 +780,7 @@
                     if (!group || (byDay && job.day !== current)) {
                         current = job.day;
                         if (byDay) {
-                            var head = list.appendChild(el('div', 'day'));
-                            head.appendChild(el('h2', '', job.when ? dayName(job.when, true) : 'Waiting for you to apply'));
-                            head.appendChild(el('span', '', count(totals[job.day], 'job')));
+                            dayHead(list, job.day, 'Waiting for you to apply', count(totals[job.day], 'job'));
                         }
                         group = list.appendChild(el('ul', 'group'));
                         if (!byDay) group.style.marginTop = '10px';
@@ -796,7 +803,7 @@
             function markApplied(job, button) {
                 fetch('/applied-jobs/' + encodeURIComponent(job.Job_ID), { method: 'PUT' }).then(function (r) {
                     if (!r.ok) throw new Error(r.status);
-                    job.when = new Date(); job.day = dayKey(job.when);
+                    job.when = new Date(); job.day = dayKey(job.when); jobTime[job.Job_ID] = +job.when;
                     summarise(); buildChart(); update(true);
                     notice('"' + job.Title + '" is marked as applied.');
                 }).catch(function () { button.disabled = false; notice('Could not mark "' + job.Title + '" as applied. Close the history file if it is open in Excel, then try again.'); });
@@ -865,7 +872,7 @@
                 $('refresh').disabled = info.running;
                 $('window').hidden = !info.browser_open;
                 $('tallies').textContent = '';
-                [['Waiting for an answer', 'waiting'], ['Waiting 3+ weeks', 'old'], ['Connected', 'connected'], ['Messaged', 'messaged'], ['Follow-up due', 'due']].forEach(function (row) {
+                [['Waiting for an answer', 'sent'], ['Waiting 3+ weeks', 'old'], ['Connected', 'connected'], ['Messaged', 'messaged'], ['Follow-up due', 'due'], ['Replied', 'replied']].forEach(function (row) {
                     var view = PEOPLE_VIEWS.filter(function (v) { return v.id === row[1]; })[0], n = people.filter(view.test).length;
                     var b = $('tallies').appendChild(el('button', '', row[0])); b.type = 'button'; b.appendChild(el('em', '', number(n)));
                     b.addEventListener('click', function () { reset(); state.tab = 'people'; state.view = row[1]; update(); toTop(); });
@@ -913,8 +920,9 @@
                 var view = views().filter(function (v) { return v.id === state.view; })[0] || views()[0];
                 shown = filtered.filter(view.test);
                 if (!isPeople()) shown.sort(compare);
-                else if (view.id === 'old') shown.sort(function (a, b) { return a.Sent < b.Sent ? -1 : 1; });
-                else shown.sort(function (a, b) { return lastTouch(b) - lastTouch(a); });
+                else shown.sort(function (a, b) {
+                    return sectionOrder(b) - sectionOrder(a) || (view.id === 'old' ? a.Sent.localeCompare(b.Sent) : lastTouch(b) - lastTouch(a));
+                });
                 $('views').textContent = '';
                 views().forEach(function (v) {
                     if (v.extra && v !== view) return;
@@ -936,7 +944,7 @@
 
                 if (isPeople() && !people.length) showEmpty('No people yet', 'Hiring contacts of the jobs you apply to appear here. Refresh from LinkedIn to add the requests you already sent.', 'Refresh from LinkedIn', function () { begin({ action: 'refresh' }); });
                 else if (!isPeople() && !jobs.length) showEmpty('No applications yet', 'Start the bot from the control panel. Every job it applies to appears here.', 'Open control panel', function () { location.href = '/'; });
-                else if (!shown.length) showEmpty(isPeople() ? 'Nobody here' : 'No jobs match', 'Try a different search or remove a filter.', 'Clear filters', clearFilters);
+                else if (!shown.length) showEmpty(isPeople() ? 'Nobody here' : 'No jobs match', isPeople() ? 'The numbers above show which list has people.' : 'Try a different search or remove a filter.', 'Clear filters', clearFilters);
                 else if (isPeople()) renderPeople();
                 else renderList();
 
@@ -947,7 +955,11 @@
             }
             function set(key, value) { state[key] = value; update(); }
             function reset() { state = Object.assign({}, DEFAULTS, { sort: state.sort, tab: state.tab }); }
-            function lastTouch(p) { return Math.max(+new Date((p.Date || p.Sent || '2000-01-01').slice(0, 10)), p.Jobs.reduce(function (m, j) { return Math.max(m, jobTime[j.Job_ID] || 0); }, 0)); }
+            function appliedAt(p) { return p.Jobs.reduce(function (m, j) { return Math.max(m, jobTime[j.Job_ID] || 0); }, 0); }
+            function lastTouch(p) { return Math.max(+new Date((p.Date || p.Sent || '2000-01-01').slice(0, 10)), appliedAt(p)); }
+            // People are listed under the day you applied to their (newest) job.
+            function section(p) { var t = appliedAt(p); return t ? dayKey(new Date(t)) : p.Jobs.length ? 'Not applied yet' : 'Not linked to a job'; }
+            function sectionOrder(p) { var t = appliedAt(p); return t ? new Date(t).setHours(0, 0, 0, 0) : p.Jobs.length ? 1 : 0; }
             function openTab(tab) { reset(); state.tab = tab; picked = {}; update(); }
             function clearFilters() { reset(); update(); $('q').focus({ preventScroll: true }); }
             function toTop() { $('tools').scrollIntoView({ block: 'start' }); }
@@ -1002,7 +1014,7 @@
             $('clear').addEventListener('click', clearFilters);
             $('export').addEventListener('click', exportCsv);
             $('more').addEventListener('click', function () { limit += STEP; if (isPeople()) renderPeople(); else renderList(); });
-            $('reachAll').addEventListener('click', function () { reset(); state.tab = 'people'; state.view = 'todo'; update(); toTop(); });
+            $('reachAll').addEventListener('click', function () { reset(); state.tab = 'people'; update(); toTop(); });
             $('bars').addEventListener('mouseleave', function () { readout(); });
             $('bars').addEventListener('keydown', function (e) {
                 var next = { ArrowLeft: 'previousElementSibling', ArrowRight: 'nextElementSibling' }[e.key];

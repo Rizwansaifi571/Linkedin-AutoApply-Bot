@@ -221,12 +221,17 @@ def send_invite(driver: WebDriver, contact: dict, note_for, allow_without_note: 
     return _finish_invite(driver, INVITED), ""
 
 
-# Who wrote the last message of the conversation the message box belongs to.
+# Who wrote the last message of the conversation the message box belongs to. Given a text we sent:
+# 'them' when they wrote anything after it, even if we answered since.
 _LAST_WRITER_JS = r"""
     let box = document.querySelector("div.msg-form__contenteditable[contenteditable='true']");
     while (box && !box.querySelector('.msg-s-message-list-content')) box = box.parentElement;
-    const last = box && [...box.querySelectorAll('div.msg-s-event-listitem[data-event-urn]')].pop();
-    return last ? (last.classList.contains('msg-s-event-listitem--other') ? 'them' : 'me') : '';"""
+    const all = box ? [...box.querySelectorAll('div.msg-s-event-listitem[data-event-urn]')] : [];
+    if (!all.length) return '';
+    const theirs = e => e.classList.contains('msg-s-event-listitem--other'), squeeze = s => (s || '').replace(/\s+/g, '');
+    const sent = squeeze(arguments[0]).slice(0, 80);
+    const ours = sent ? all.findLastIndex(e => !theirs(e) && squeeze(e.textContent).includes(sent)) : -1;
+    return (ours < 0 ? all.slice(-1) : all.slice(ours + 1)).some(theirs) ? 'them' : 'me';"""
 
 
 def send_message(driver: WebDriver, contact: dict, text: str, follow_up: bool = False) -> str:
@@ -342,6 +347,15 @@ def read_connections(driver: WebDriver, wanted: set[str], most: int = 400) -> li
         except ValueError: day = ""
         found.append({"link": p["link"], "connected_on": day, "message_url": p["message_url"]})
     return found
+
+
+def has_replied(driver: WebDriver, message_url: str, sent: str) -> bool | None:
+    '''Did they write back after our message `sent`? None = the conversation did not load. Nothing is typed.'''
+    driver.get(message_url)
+    try:
+        return WebDriverWait(driver, 12).until(lambda d: d.execute_script(_LAST_WRITER_JS, sent)) == "them"
+    except TimeoutException:
+        return None
 
 
 def withdraw_invite(driver: WebDriver, link: str) -> bool | None:
